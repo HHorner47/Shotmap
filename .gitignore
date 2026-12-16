@@ -1,0 +1,10 @@
+node_modules
+dist
+coverage
+*.log
+.DS_Store
+
+# 環境変数。値の入ったファイルはコミットしない（名前だけ .env.example に書く）
+.env
+.env.local
+.env.*.local
