@@ -23,3 +23,4 @@ export {
   type CalibrationColumns,
   type RefPoint,
 } from './calibration';
+export { SNAP_RADIUS_PX, nearestWithin } from './snap';

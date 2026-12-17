@@ -6,6 +6,7 @@ import { countShotPoints, deletePlan, replaceCorrection, updatePlan } from './ap
 import { CalibrationEditor } from './CalibrationEditor';
 import { CorrectionStep } from './CorrectionStep';
 import { loadSource, type Source } from './loadSource';
+import { PointsEditor } from './PointsEditor';
 import { check, floorSchema, northSchema, planNameSchema, readCorners } from './schema';
 
 // 登録済みの図面の編集: 名前・階・方位、基準点、四隅のやり直し、削除
@@ -82,6 +83,11 @@ export function PlanEditor({
     <Dialog title={`図面: ${plan.name}（${plan.floor}）`} onClose={onClose} wide>
       <div className="flex flex-col gap-4">
         <InfoForm key={plan.id} plan={plan} onSaved={onChanged} />
+        <section className={section}>
+          <h3 className="font-bold">撮影予定地点</h3>
+          {image.error && <ErrorBox message={image.error} />}
+          <PointsEditor key={plan.image_path} plan={plan} imageUrl={image.url} />
+        </section>
         <section className={section}>
           <h3 className="font-bold">基準点</h3>
           {image.error && <ErrorBox message={image.error} />}

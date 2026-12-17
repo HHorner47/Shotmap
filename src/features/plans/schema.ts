@@ -13,6 +13,7 @@ const name = (what: string, max: number) =>
 export const siteNameSchema = name('現場名', 60);
 export const planNameSchema = name('図面名', 40);
 export const floorSchema = name('階', 10);
+export const pointNameSchema = name('地点の名前', 40);
 
 /** 図面の上方向の方位。北=0、東=90。360は0に直す */
 export const northSchema = z.coerce

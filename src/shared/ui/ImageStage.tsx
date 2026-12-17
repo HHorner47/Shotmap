@@ -11,8 +11,8 @@ type Props = {
   width: number;
   height: number;
   label: string;
-  /** タップした位置（画像のpx）と、タップした要素（ピンなど data-* を持つもの） */
-  onTap?: (point: Point, target: Element | null) => void;
+  /** タップした位置（画像のpx）、タップした要素（ピンなど data-* を持つもの）、画面の1pxが画像の何pxか */
+  onTap?: (point: Point, target: Element | null, unit: number) => void;
   /** data-handle="名前" を付けた要素をドラッグしたとき */
   onHandleMove?: (handle: string, point: Point) => void;
   /** 印の大きさをそろえるため、画面の1pxが画像の何pxかを渡す */
@@ -137,7 +137,7 @@ export function ImageStage({ src, width, height, label, onTap, onHandleMove, chi
     const g = gesture.current;
     if (g?.kind === 'tap') {
       const p = toImage(event.clientX, event.clientY);
-      if (p) onTap?.(p, g.target);
+      if (p) onTap?.(p, g.target, unit);
     }
     if (pointers.current.size === 0 || g?.kind === 'pinch') gesture.current = null;
   };

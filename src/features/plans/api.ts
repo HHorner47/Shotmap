@@ -7,8 +7,8 @@ import {
   storagePaths,
   uploadImage,
 } from '../../shared/db';
-import { calibrationToColumns, type Calibration, type Quad } from '../../shared/geometry';
-import type { Plan, Site } from '../../shared/types';
+import { calibrationToColumns, insideImage, type Calibration, type Quad } from '../../shared/geometry';
+import type { Plan, ShotPoint, Site } from '../../shared/types';
 
 // 現場と図面のDB操作
 
@@ -147,4 +147,58 @@ export async function deletePlan(plan: Plan): Promise<void> {
   const { error } = await getSupabase().from('plans').delete().eq('id', plan.id);
   if (error) throw error;
   await removeFiles('plans', [plan.original_image_path, plan.image_path]).catch(() => undefined);
+}
+
+export async function listShotPoints(planId: string): Promise<ShotPoint[]> {
+  const { data, error } = await getSupabase()
+    .from('shot_points')
+    .select('*')
+    .eq('plan_id', planId)
+    .order('created_at');
+  if (error) throw error;
+  return data;
+}
+
+/** 撮影地点が図面の画像の範囲内にあることは、DBでは確かめられないのでここで確かめる（spec.md 8章） */
+function checkInside(plan: Plan, p: { x: number; y: number }) {
+  if (!insideImage(p, plan.width, plan.height)) throw new Error('地点が図面の外にあります。図面の中をタップしてください');
+}
+
+export async function createShotPoint(
+  plan: Plan,
+  input: { name: string; x: number; y: number; planned: boolean },
+): Promise<ShotPoint> {
+  checkInside(plan, input);
+  const { data, error } = await getSupabase()
+    .from('shot_points')
+    .insert({ site_id: plan.site_id, plan_id: plan.id, ...input })
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function updateShotPoint(
+  plan: Plan,
+  point: ShotPoint,
+  patch: { name?: string; planned?: boolean; x?: number; y?: number },
+): Promise<ShotPoint> {
+  checkInside(plan, { x: patch.x ?? point.x, y: patch.y ?? point.y });
+  const { data, error } = await getSupabase()
+    .from('shot_points')
+    .update(patch)
+    .eq('id', point.id)
+    .eq('updated_at', point.updated_at)
+    .select();
+  if (error) throw error;
+  return firstUpdated(data);
+}
+
+/** 写真があれば消せない（spec.md 4章） */
+export async function deleteShotPoint(point: ShotPoint): Promise<void> {
+  const { error } = await getSupabase().from('shot_points').delete().eq('id', point.id);
+  if (error?.code === '23503') {
+    throw new Error('写真がある地点は消せません。予定地点をやめるだけなら「撮影予定」のチェックを外して保存します');
+  }
+  if (error) throw error;
 }
