@@ -39,6 +39,7 @@ export function PhotoDetail({
     { label: '座標', value: plan && point ? formatPosition(calibrationFromColumns(plan), point) : '—' },
     { label: '向き', value: directionText(photo) },
     { label: '撮影日時', value: formatDateTime(photo.taken_at) },
+    { label: '撮影者', value: photo.photographer || '未入力' },
   ];
 
   return (

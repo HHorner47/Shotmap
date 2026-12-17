@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { errorMessage, type SiteData } from '../../shared/db';
 import { arrowAngle, toDirectionSource } from '../../shared/geometry';
 import type { Photo } from '../../shared/types';
@@ -17,7 +17,7 @@ import { addPhoto, updatePhoto, type PhotoFields, type Place } from './api';
 import { DirectionInput, type Direction } from './DirectionInput';
 import { PlacePicker } from './PlacePicker';
 import type { Prepared } from './prepare';
-import { check, pointNameSchema } from './schema';
+import { check, photographerSchema, pointNameSchema } from './schema';
 
 // 写真1枚の情報を決めて保存する。新しい写真の追加と、保存済みの写真の編集の両方で使う
 
@@ -28,6 +28,7 @@ export function PhotoEditor({
   data,
   target,
   defaultPlanId,
+  displayName,
   title,
   onSaved,
   onClose,
@@ -36,6 +37,8 @@ export function PhotoEditor({
   data: SiteData;
   target: EditTarget;
   defaultPlanId?: string | null;
+  /** チームでの自分の表示名。新しい写真の撮影者の初期値 */
+  displayName: string;
   title: string;
   onSaved: (photo: Photo, planId: string | null) => void;
   onClose: () => void;
@@ -53,8 +56,14 @@ export function PhotoEditor({
     const exifDeg = target.kind === 'new' ? target.prepared.exif.directionDeg : undefined;
     return exifDeg !== undefined ? { deg: exifDeg, source: 'exif' } : { deg: null, source: null };
   });
+  // 撮影者は、写真を追加する人の表示名を最初に入れ、別の人が撮った写真なら直す（spec.md 2章）
+  const [photographer, setPhotographer] = useState(existing ? existing.photographer : displayName);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  // これまでの写真の撮影者を候補に出す
+  const photographerListId = useId();
+  const photographerNames = [...new Set([displayName, ...data.photos.map((p) => p.photographer)])].filter(Boolean);
 
   const localUrl = useObjectUrl(target.kind === 'new' ? target.prepared.image : null);
   const remote = useSignedUrl('photos', existing?.image_path ?? null);
@@ -72,12 +81,15 @@ export function PhotoEditor({
       if (!n.ok) return setError(n.message);
       finalPlace = { ...finalPlace, name: n.value };
     }
+    const who = check(photographerSchema, photographer);
+    if (!who.ok) return setError(who.message);
     if (later && existing?.shot_point_id && !window.confirm('未分類に戻しますか？報告書に入っていれば、報告書からも外れます。')) return;
     const fields: PhotoFields = {
       taken_at: taken,
       // 向きが空なら、向きの出どころも空（spec.md 2章）
       direction_deg: direction.deg,
       direction_source: direction.deg === null ? null : (direction.source ?? 'manual'),
+      photographer: who.value,
     };
     setBusy(true);
     try {
@@ -103,7 +115,22 @@ export function PhotoEditor({
               {remote.error ?? '写真を読み込み中…'}
             </div>
           )}
-          <TextField label="撮影日時" type="datetime-local" value={takenAt} onChange={(e) => setTakenAt(e.target.value)} />
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+            <TextField label="撮影日時" type="datetime-local" value={takenAt} onChange={(e) => setTakenAt(e.target.value)} />
+            <TextField
+              label="撮影者"
+              list={photographerListId}
+              autoComplete="off"
+              hint="別の人が撮った写真なら直します"
+              value={photographer}
+              onChange={(e) => setPhotographer(e.target.value)}
+            />
+            <datalist id={photographerListId}>
+              {photographerNames.map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
+          </div>
           <DirectionInput
             value={direction}
             onChange={setDirection}

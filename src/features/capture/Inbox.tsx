@@ -6,7 +6,17 @@ import { PhotoEditor } from './PhotoEditor';
 // 「未分類」の画面。「場所はあとで」で保存した写真を、後から図面の場所に振り分ける。
 // 1枚決めたら、次の未分類の写真を続けて開く
 
-export function Inbox({ siteId, data, onSaved }: { siteId: string; data: SiteData; onSaved: () => void }) {
+export function Inbox({
+  siteId,
+  data,
+  displayName,
+  onSaved,
+}: {
+  siteId: string;
+  data: SiteData;
+  displayName: string;
+  onSaved: () => void;
+}) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [handled, setHandled] = useState<Set<string>>(new Set());
   const [placedCount, setPlacedCount] = useState(0);
@@ -32,6 +42,7 @@ export function Inbox({ siteId, data, onSaved }: { siteId: string; data: SiteDat
           siteId={siteId}
           data={data}
           target={{ kind: 'existing', photo: editing }}
+          displayName={displayName}
           title="場所を決める（未分類）"
           onClose={() => setEditingId(null)}
           onSaved={(saved) => {

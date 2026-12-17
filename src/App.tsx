@@ -181,7 +181,9 @@ function Workspace({
           <ErrorBox message="現場がありません。「現場と図面」で現場を追加してください。" />
         </div>
       )}
-      {needsSite && site && <SiteScreens tab={tab} site={site} state={siteData.state} reload={siteData.reload} />}
+      {needsSite && site && (
+        <SiteScreens tab={tab} site={site} team={team} state={siteData.state} reload={siteData.reload} />
+      )}
       {tab === 'setup' && sitesQuery.state.status === 'ok' && (
         <SitesAndPlans
           teamId={team.teamId}
@@ -200,11 +202,13 @@ function Workspace({
 function SiteScreens({
   tab,
   site,
+  team,
   state,
   reload,
 }: {
   tab: TabId;
   site: Site;
+  team: TeamContext;
   state: AsyncState<SiteData | null>;
   reload: () => void;
 }) {
@@ -224,14 +228,15 @@ function SiteScreens({
   return (
     <>
       {tab === 'plan' && <BrowsePlan data={data} onEditPhoto={setEditing} />}
-      {tab === 'add' && <AddPhotos siteId={site.id} data={data} onSaved={reload} />}
-      {tab === 'inbox' && <Inbox siteId={site.id} data={data} onSaved={reload} />}
+      {tab === 'add' && <AddPhotos siteId={site.id} data={data} displayName={team.displayName} onSaved={reload} />}
+      {tab === 'inbox' && <Inbox siteId={site.id} data={data} displayName={team.displayName} onSaved={reload} />}
       {editing && (
         <PhotoEditor
           key={editing.id}
           siteId={site.id}
           data={data}
           target={{ kind: 'existing', photo: editing }}
+          displayName={team.displayName}
           title="写真を編集"
           onClose={() => setEditing(null)}
           onSaved={() => {

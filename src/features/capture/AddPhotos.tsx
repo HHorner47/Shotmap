@@ -10,10 +10,12 @@ import { preparePhoto, type Prepared } from './prepare';
 export function AddPhotos({
   siteId,
   data,
+  displayName,
   onSaved,
 }: {
   siteId: string;
   data: SiteData;
+  displayName: string;
   onSaved: () => void;
 }) {
   const camera = useRef<HTMLInputElement>(null);
@@ -120,6 +122,7 @@ export function AddPhotos({
           data={data}
           target={{ kind: 'new', prepared: current.prepared, fromCamera: current.fromCamera }}
           defaultPlanId={lastPlanId}
+          displayName={displayName}
           title={queue.length ? `写真の場所を決める（あと${queue.length}枚）` : '写真の場所を決める'}
           onClose={() => {
             setCurrent(null);
