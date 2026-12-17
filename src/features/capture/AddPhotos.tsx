@@ -113,7 +113,7 @@ export function AddPhotos({
           key={current.seq}
           siteId={siteId}
           data={data}
-          target={{ kind: 'new', prepared: current.prepared }}
+          target={{ kind: 'new', prepared: current.prepared, fromCamera: current.fromCamera }}
           defaultPlanId={lastPlanId}
           title={queue.length ? `写真の場所を決める（あと${queue.length}枚）` : '写真の場所を決める'}
           onClose={() => {

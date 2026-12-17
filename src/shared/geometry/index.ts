@@ -25,3 +25,15 @@ export {
   type RefPoint,
 } from './calibration';
 export { SNAP_RADIUS_PX, nearestWithin } from './snap';
+export {
+  DIRECTION_SOURCES,
+  DIRECTION_SOURCE_NAMES,
+  arrowAngle,
+  circularMean,
+  directionLabel,
+  directionName,
+  headingFromOrientation,
+  normalizeDeg,
+  toDirectionSource,
+  type DirectionSource,
+} from './direction';

@@ -1,8 +1,15 @@
 import type { ReactNode } from 'react';
 import type { SiteData } from '../../shared/db';
-import { calibrationFromColumns, formatPosition } from '../../shared/geometry';
+import {
+  DIRECTION_SOURCE_NAMES,
+  arrowAngle,
+  calibrationFromColumns,
+  directionLabel,
+  formatPosition,
+  toDirectionSource,
+} from '../../shared/geometry';
 import type { Photo } from '../../shared/types';
-import { Button, Dialog, formatDateTime, useSignedUrl } from '../../shared/ui';
+import { Button, Dialog, DirectionArrow, formatDateTime, useSignedUrl } from '../../shared/ui';
 import { PlanCrop } from './PlanCrop';
 
 // 写真1枚を大きく見る。場所、日時などの情報と、図面の上の位置
@@ -30,6 +37,7 @@ export function PhotoDetail({
     { label: '図面', value: plan ? `${plan.floor} ${plan.name}` : '—' },
     { label: '撮影地点', value: point?.name ?? '未分類' },
     { label: '座標', value: plan && point ? formatPosition(calibrationFromColumns(plan), point) : '—' },
+    { label: '向き', value: directionText(photo) },
     { label: '撮影日時', value: formatDateTime(photo.taken_at) },
   ];
 
@@ -44,7 +52,22 @@ export function PhotoDetail({
           )}
         </div>
         <div className="flex flex-col gap-3">
-          {plan && point && <PlanCrop plan={plan} x={point.x} y={point.y} />}
+          {plan && point && (
+            <PlanCrop plan={plan} x={point.x} y={point.y}>
+              {(k) =>
+                photo.direction_deg === null ? null : (
+                  <DirectionArrow
+                    x={point.x}
+                    y={point.y}
+                    angle={arrowAngle(photo.direction_deg, plan.north_deg)}
+                    unit={k}
+                    length={45}
+                    color="#e8251a"
+                  />
+                )
+              }
+            </PlanCrop>
+          )}
           <dl className="grid grid-cols-[6em_1fr] gap-x-2 gap-y-1 text-sm">
             {rows.map((row) => (
               <div key={row.label} className="contents">
@@ -63,4 +86,9 @@ export function PhotoDetail({
       </div>
     </Dialog>
   );
+}
+
+function directionText(photo: Photo): string {
+  const source = toDirectionSource(photo.direction_source);
+  return photo.direction_deg === null ? '未設定' : `${directionLabel(photo.direction_deg)}${source ? `・${DIRECTION_SOURCE_NAMES[source]}` : ''}`;
 }

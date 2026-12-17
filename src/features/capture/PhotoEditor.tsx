@@ -1,15 +1,27 @@
 import { useState } from 'react';
 import { errorMessage, type SiteData } from '../../shared/db';
+import { arrowAngle, toDirectionSource } from '../../shared/geometry';
 import type { Photo } from '../../shared/types';
-import { Button, Dialog, ErrorBox, TextField, fromLocalInput, toLocalInput, useObjectUrl, useSignedUrl } from '../../shared/ui';
+import {
+  Button,
+  Dialog,
+  DirectionArrow,
+  ErrorBox,
+  TextField,
+  fromLocalInput,
+  toLocalInput,
+  useObjectUrl,
+  useSignedUrl,
+} from '../../shared/ui';
 import { addPhoto, updatePhoto, type PhotoFields, type Place } from './api';
+import { DirectionInput, type Direction } from './DirectionInput';
 import { PlacePicker } from './PlacePicker';
 import type { Prepared } from './prepare';
 import { check, pointNameSchema } from './schema';
 
 // 写真1枚の情報を決めて保存する。新しい写真の追加と、保存済みの写真の編集の両方で使う
 
-export type EditTarget = { kind: 'new'; prepared: Prepared } | { kind: 'existing'; photo: Photo };
+export type EditTarget = { kind: 'new'; prepared: Prepared; fromCamera: boolean } | { kind: 'existing'; photo: Photo };
 
 export function PhotoEditor({
   siteId,
@@ -36,6 +48,11 @@ export function PhotoEditor({
   );
   const [place, setPlace] = useState<Place | null>(existingPoint ? { kind: 'point', pointId: existingPoint.id } : null);
   const [takenAt, setTakenAt] = useState(toLocalInput(existing?.taken_at ?? (target.kind === 'new' ? target.prepared.takenAt : '')));
+  const [direction, setDirection] = useState<Direction>(() => {
+    if (existing) return { deg: existing.direction_deg, source: toDirectionSource(existing.direction_source) };
+    const exifDeg = target.kind === 'new' ? target.prepared.exif.directionDeg : undefined;
+    return exifDeg !== undefined ? { deg: exifDeg, source: 'exif' } : { deg: null, source: null };
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -54,7 +71,12 @@ export function PhotoEditor({
       if (!n.ok) return setError(n.message);
       finalPlace = { ...place, name: n.value };
     }
-    const fields: PhotoFields = { taken_at: taken };
+    const fields: PhotoFields = {
+      taken_at: taken,
+      // 向きが空なら、向きの出どころも空（spec.md 2章）
+      direction_deg: direction.deg,
+      direction_source: direction.deg === null ? null : (direction.source ?? 'manual'),
+    };
     setBusy(true);
     try {
       const saved =
@@ -80,6 +102,11 @@ export function PhotoEditor({
             </div>
           )}
           <TextField label="撮影日時" type="datetime-local" value={takenAt} onChange={(e) => setTakenAt(e.target.value)} />
+          <DirectionInput
+            value={direction}
+            onChange={setDirection}
+            suggestCompass={target.kind === 'new' && target.fromCamera}
+          />
         </div>
         <PlacePicker
           plans={data.plans}
@@ -89,6 +116,11 @@ export function PhotoEditor({
           onPlanChange={setPlanId}
           place={place}
           onPlaceChange={setPlace}
+          overlay={(at, unit) =>
+            direction.deg === null ? null : (
+              <DirectionArrow x={at.x} y={at.y} angle={arrowAngle(direction.deg, at.plan.north_deg)} unit={unit} length={56} />
+            )
+          }
         />
       </div>
       {error && <ErrorBox message={error} />}

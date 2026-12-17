@@ -78,3 +78,37 @@ export function DraftMark({ x, y, unit }: { x: number; y: number; unit: number }
     </g>
   );
 }
+
+/** 向きの矢印。angle は図面の上を0とした角度（arrowAngle で出す） */
+export function DirectionArrow({
+  x,
+  y,
+  angle,
+  unit,
+  length = 48,
+  color = '#111',
+}: {
+  x: number;
+  y: number;
+  angle: number;
+  unit: number;
+  length?: number;
+  color?: string;
+}) {
+  const a = ((angle - 90) * Math.PI) / 180;
+  const r = length * unit;
+  const ex = x + r * Math.cos(a);
+  const ey = y + r * Math.sin(a);
+  const h = r * 0.35;
+  const d = `M${x} ${y}L${ex} ${ey}M${ex} ${ey}L${ex + h * Math.cos(a + 2.6)} ${ey + h * Math.sin(a + 2.6)}M${ex} ${ey}L${ex + h * Math.cos(a - 2.6)} ${ey + h * Math.sin(a - 2.6)}`;
+  return <path d={d} stroke={color} strokeWidth={5 * unit} fill="none" strokeLinecap="round" pointerEvents="none" />;
+}
+
+/** 地点のまわりの扇形。その向きの写真があることを示す */
+export function DirectionWedge({ x, y, angle, unit }: { x: number; y: number; angle: number; unit: number }) {
+  const r = 34 * unit;
+  const a1 = ((angle - 22 - 90) * Math.PI) / 180;
+  const a2 = ((angle + 22 - 90) * Math.PI) / 180;
+  const d = `M${x} ${y}L${x + r * Math.cos(a1)} ${y + r * Math.sin(a1)}A${r} ${r} 0 0 1 ${x + r * Math.cos(a2)} ${y + r * Math.sin(a2)}Z`;
+  return <path d={d} fill="#e8251a" fillOpacity={0.28} pointerEvents="none" />;
+}

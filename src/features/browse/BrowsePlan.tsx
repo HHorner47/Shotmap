@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import type { SiteData } from '../../shared/db';
-import { SNAP_RADIUS_PX, calibrationFromColumns, formatPosition, nearestWithin } from '../../shared/geometry';
+import { SNAP_RADIUS_PX, arrowAngle, calibrationFromColumns, formatPosition, nearestWithin } from '../../shared/geometry';
 import type { Photo } from '../../shared/types';
-import { Button, Empty, ErrorBox, ImageStage, Pin, pinIdOf, useSignedUrl } from '../../shared/ui';
+import { Button, DirectionWedge, Empty, ErrorBox, ImageStage, Pin, pinIdOf, useSignedUrl } from '../../shared/ui';
 import { PhotoDetail } from './PhotoDetail';
 import { PhotoThumbs } from './PhotoThumbs';
 
@@ -37,6 +37,15 @@ export function BrowsePlan({ data, onEditPhoto }: { data: SiteData; onEditPhoto:
   const pointPhotos = point ? [...(byPoint.get(point.id) ?? [])].sort((a, b) => a.taken_at.localeCompare(b.taken_at)) : [];
   const openPhoto = data.photos.find((p) => p.id === photoId) ?? null;
   const calibration = calibrationFromColumns(plan);
+  // 地点ごとに、写真のある向き（45°ずつにまとめる）
+  const wedges = points.flatMap((p) => {
+    const angles = new Set(
+      (byPoint.get(p.id) ?? []).flatMap((photo) =>
+        photo.direction_deg === null ? [] : [(Math.round(arrowAngle(photo.direction_deg, plan.north_deg) / 45) * 45) % 360],
+      ),
+    );
+    return [...angles].map((angle) => ({ key: `${p.id}-${angle}`, x: p.x, y: p.y, angle }));
+  });
 
   return (
     <div className="flex flex-col gap-3 p-3 sm:p-4">
@@ -69,13 +78,16 @@ export function BrowsePlan({ data, onEditPhoto }: { data: SiteData; onEditPhoto:
           >
             {(unit) => (
               <>
+                {wedges.map((w) => (
+                  <DirectionWedge key={w.key} x={w.x} y={w.y} angle={w.angle} unit={unit} />
+                ))}
                 {points.map((p) => (
                   <Pin key={p.id} point={p} unit={unit} count={byPoint.get(p.id)?.length ?? 0} selected={p.id === pointId} />
                 ))}
               </>
             )}
           </ImageStage>
-          <p className="mt-1 text-xs text-gray-500">赤い丸は写真のある地点（数字は枚数）、点線の丸は撮影予定地点です。</p>
+          <p className="mt-1 text-xs text-gray-500">赤い丸は写真のある地点（数字は枚数）、扇形は写真の向き、点線の丸は撮影予定地点です。</p>
         </div>
         <section aria-live="polite" className="flex flex-col gap-2">
           {point ? (
