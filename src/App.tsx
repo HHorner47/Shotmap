@@ -1,8 +1,144 @@
-// 土台だけの空の画面。各機能は features/ に作る
+import type { Session } from '@supabase/supabase-js';
+import { useEffect, useState } from 'react';
+import { lastOpened } from './app/lastOpened';
+import { Shell, type Tab } from './app/Shell';
+import { LoginScreen, TeamSettings, TeamStart, listMyTeams } from './features/team';
+import { errorMessage, readSupabaseEnv, signOut, watchSession } from './shared/db';
+import type { TeamContext } from './shared/types';
+import { Button, ErrorBox, Loading, useAsync } from './shared/ui';
+
+// 画面全体の組み立て。features/ どうしは直接importできないので、ここでつなぐ（AGENTS.md 5章）
+// ログイン → チームを選ぶ → 各機能の画面、の順に進む
+
 export function App() {
+  const env = readSupabaseEnv(import.meta.env);
+  if (!env.ok) return <SetupNeeded message={env.message} />;
+  return <SessionGate />;
+}
+
+function SetupNeeded({ message }: { message: string }) {
   return (
-    <main className="flex min-h-dvh items-center justify-center p-6">
-      <h1 className="text-xl font-bold">撮影地点マップ</h1>
+    <main className="mx-auto max-w-lg p-6">
+      <h1 className="mb-3 text-xl font-bold">撮影地点マップ</h1>
+      <ErrorBox message={`Supabaseの設定がありません: ${message}`} />
+      <p className="mt-3 text-sm text-gray-600">
+        .env.example を写して .env を作り、値を入れてから開発サーバーを起動し直してください。
+      </p>
     </main>
+  );
+}
+
+function SessionGate() {
+  // undefined = まだ確認中、null = ログインしていない
+  const [session, setSession] = useState<Session | null | undefined>(undefined);
+  useEffect(() => watchSession(setSession), []);
+
+  if (session === undefined) return <Loading />;
+  if (!session) return <LoginScreen />;
+  return <TeamGate key={session.user.id} userId={session.user.id} />;
+}
+
+function useSignOut() {
+  const [error, setError] = useState('');
+  const run = () => {
+    setError('');
+    signOut().catch((e: unknown) => setError(errorMessage(e)));
+  };
+  return { error, run };
+}
+
+function TeamGate({ userId }: { userId: string }) {
+  const { state, reload } = useAsync(() => listMyTeams(userId), userId);
+  const [teamId, setTeamId] = useState<string | null>(() => lastOpened.teamId());
+  const [adding, setAdding] = useState(false);
+  const logout = useSignOut();
+
+  const choose = (id: string) => {
+    lastOpened.setTeamId(id);
+    setTeamId(id);
+  };
+
+  if (state.status === 'loading') return <Loading />;
+  if (state.status === 'error') {
+    return (
+      <main className="mx-auto max-w-lg p-6">
+        <ErrorBox message={state.message} onRetry={reload} />
+      </main>
+    );
+  }
+
+  const teams = state.data;
+  if (teams.length === 0 || adding) {
+    return (
+      <div className="min-h-dvh bg-gray-50">
+        <div className="flex justify-end p-2">
+          <Button variant="ghost" onClick={logout.run}>
+            ログアウト
+          </Button>
+        </div>
+        {logout.error && <ErrorBox message={logout.error} />}
+        <TeamStart
+          onJoined={(id) => {
+            choose(id);
+            setAdding(false);
+            reload();
+          }}
+          onCancel={teams.length > 0 ? () => setAdding(false) : undefined}
+        />
+      </div>
+    );
+  }
+
+  const team = teams.find((t) => t.teamId === teamId) ?? teams[0];
+  return (
+    <Workspace
+      key={team.teamId}
+      team={team}
+      teams={teams}
+      onSwitchTeam={choose}
+      onAddTeam={() => setAdding(true)}
+      onTeamsChanged={reload}
+      onSignOut={logout.run}
+      signOutError={logout.error}
+    />
+  );
+}
+
+type TabId = 'team';
+
+function Workspace({
+  team,
+  teams,
+  onSwitchTeam,
+  onAddTeam,
+  onTeamsChanged,
+  onSignOut,
+  signOutError,
+}: {
+  team: TeamContext;
+  teams: TeamContext[];
+  onSwitchTeam: (teamId: string) => void;
+  onAddTeam: () => void;
+  onTeamsChanged: () => void;
+  onSignOut: () => void;
+  signOutError: string;
+}) {
+  const [tab, setTab] = useState<TabId>('team');
+  const tabs: Tab<TabId>[] = [{ id: 'team', label: 'チーム' }];
+
+  return (
+    <Shell
+      team={team}
+      teams={teams}
+      onSwitchTeam={onSwitchTeam}
+      onAddTeam={onAddTeam}
+      onSignOut={onSignOut}
+      tabs={tabs}
+      current={tab}
+      onSelectTab={setTab}
+    >
+      {signOutError && <ErrorBox message={signOutError} />}
+      {tab === 'team' && <TeamSettings team={team} onChanged={onTeamsChanged} onLeft={onTeamsChanged} />}
+    </Shell>
   );
 }
