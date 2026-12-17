@@ -2,8 +2,10 @@ import type { Session } from '@supabase/supabase-js';
 import { useEffect, useState } from 'react';
 import { lastOpened } from './app/lastOpened';
 import { Shell, type Tab } from './app/Shell';
+import { SiteSelect } from './app/SiteSelect';
+import { SitesAndPlans } from './features/plans';
 import { LoginScreen, TeamSettings, TeamStart, listMyTeams } from './features/team';
-import { errorMessage, readSupabaseEnv, signOut, watchSession } from './shared/db';
+import { errorMessage, listSites, readSupabaseEnv, signOut, watchSession } from './shared/db';
 import type { TeamContext } from './shared/types';
 import { Button, ErrorBox, Loading, useAsync } from './shared/ui';
 
@@ -104,7 +106,7 @@ function TeamGate({ userId }: { userId: string }) {
   );
 }
 
-type TabId = 'team';
+type TabId = 'setup' | 'team';
 
 function Workspace({
   team,
@@ -123,8 +125,24 @@ function Workspace({
   onSignOut: () => void;
   signOutError: string;
 }) {
-  const [tab, setTab] = useState<TabId>('team');
-  const tabs: Tab<TabId>[] = [{ id: 'team', label: 'チーム' }];
+  const sitesQuery = useAsync(() => listSites(team.teamId), team.teamId);
+  const [siteId, setSiteId] = useState<string | null>(() => lastOpened.siteId());
+  const sites = sitesQuery.state.status === 'ok' ? sitesQuery.state.data : [];
+  const site = sites.find((s) => s.id === siteId) ?? sites[0] ?? null;
+  const chooseSite = (id: string) => {
+    lastOpened.setSiteId(id);
+    setSiteId(id);
+  };
+  const onSitesChanged = (select?: string) => {
+    if (select) chooseSite(select);
+    sitesQuery.reload();
+  };
+
+  const [tab, setTab] = useState<TabId>('setup');
+  const tabs: Tab<TabId>[] = [
+    { id: 'setup', label: '現場と図面' },
+    { id: 'team', label: 'チーム' },
+  ];
 
   return (
     <Shell
@@ -133,11 +151,19 @@ function Workspace({
       onSwitchTeam={onSwitchTeam}
       onAddTeam={onAddTeam}
       onSignOut={onSignOut}
+      toolbar={<SiteSelect sites={sites} site={site} onSelect={chooseSite} />}
       tabs={tabs}
       current={tab}
       onSelectTab={setTab}
     >
       {signOutError && <ErrorBox message={signOutError} />}
+      {sitesQuery.state.status === 'error' && <ErrorBox message={sitesQuery.state.message} onRetry={sitesQuery.reload} />}
+      {tab === 'setup' &&
+        (sitesQuery.state.status === 'loading' ? (
+          <Loading />
+        ) : (
+          <SitesAndPlans teamId={team.teamId} sites={sites} site={site} onSitesChanged={onSitesChanged} />
+        ))}
       {tab === 'team' && <TeamSettings team={team} onChanged={onTeamsChanged} onLeft={onTeamsChanged} />}
     </Shell>
   );
