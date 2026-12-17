@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { errorMessage } from '../../shared/db';
 import type { SiteData } from '../../shared/db';
 import {
   DIRECTION_SOURCE_NAMES,
@@ -9,7 +10,8 @@ import {
   toDirectionSource,
 } from '../../shared/geometry';
 import type { Photo } from '../../shared/types';
-import { Button, Dialog, DirectionArrow, formatDateTime, useSignedUrl } from '../../shared/ui';
+import { Button, Dialog, DirectionArrow, ErrorBox, Notice, formatDateTime, useSignedUrl } from '../../shared/ui';
+import { downloadPhoto } from './download';
 import { PlanCrop } from './PlanCrop';
 
 // 写真1枚を大きく見る。場所、日時などの情報と、図面の上の位置
@@ -30,6 +32,7 @@ export function PhotoDetail({
   actions?: ReactNode;
 }) {
   const image = useSignedUrl('photos', photo.image_path);
+  const [download, setDownload] = useState<{ busy: boolean; error: string; saved: string }>({ busy: false, error: '', saved: '' });
   const point = photo.shot_point_id ? data.points.find((p) => p.id === photo.shot_point_id) : undefined;
   const plan = point ? data.plans.find((p) => p.id === point.plan_id) : undefined;
 
@@ -83,8 +86,22 @@ export function PhotoDetail({
             <Button variant="primary" onClick={() => onEdit(photo)}>
               編集
             </Button>
+            <Button
+              disabled={download.busy}
+              onClick={() => {
+                setDownload({ busy: true, error: '', saved: '' });
+                downloadPhoto(photo, point?.name ?? null).then(
+                  (saved) => setDownload({ busy: false, error: '', saved }),
+                  (e: unknown) => setDownload({ busy: false, error: errorMessage(e), saved: '' }),
+                );
+              }}
+            >
+              {download.busy ? '用意しています…' : 'ダウンロード'}
+            </Button>
             {actions}
           </div>
+          {download.error && <ErrorBox message={download.error} />}
+          {download.saved && <Notice>「{download.saved}」を保存しました</Notice>}
         </div>
       </div>
     </Dialog>
