@@ -6,6 +6,7 @@ import { SiteSelect } from './app/SiteSelect';
 import { BrowsePlan, Search } from './features/browse';
 import { AddPhotos, Inbox, PhotoEditor } from './features/capture';
 import { SitesAndPlans } from './features/plans';
+import { ReportScreen } from './features/report';
 import { LoginScreen, TeamSettings, TeamStart, listMyTeams } from './features/team';
 import { errorMessage, listSites, loadSiteData, readSupabaseEnv, signOut, watchSession, type SiteData } from './shared/db';
 import type { Photo, Site, TeamContext } from './shared/types';
@@ -108,10 +109,10 @@ function TeamGate({ userId }: { userId: string }) {
   );
 }
 
-type TabId = 'plan' | 'add' | 'inbox' | 'search' | 'setup' | 'team';
+type TabId = 'plan' | 'add' | 'inbox' | 'search' | 'report' | 'setup' | 'team';
 
 /** 現場のデータ（図面、地点、写真）を使う画面 */
-const SITE_TABS: readonly TabId[] = ['plan', 'add', 'inbox', 'search'];
+const SITE_TABS: readonly TabId[] = ['plan', 'add', 'inbox', 'search', 'report'];
 
 function Workspace({
   team,
@@ -153,6 +154,7 @@ function Workspace({
     { id: 'add', label: '写真を追加' },
     { id: 'inbox', label: '未分類', badge: unsorted },
     { id: 'search', label: '探す' },
+    { id: 'report', label: '報告書' },
     { id: 'setup', label: '現場と図面' },
     { id: 'team', label: 'チーム' },
   ];
@@ -230,6 +232,9 @@ function SiteScreens({
     <>
       {tab === 'plan' && <BrowsePlan data={data} onEditPhoto={setEditing} />}
       {tab === 'search' && <Search data={data} onEditPhoto={setEditing} />}
+      {tab === 'report' && (
+        <ReportScreen siteId={site.id} siteName={site.name} data={data} displayName={team.displayName} onPhotosChanged={reload} />
+      )}
       {tab === 'add' && <AddPhotos siteId={site.id} data={data} displayName={team.displayName} onSaved={reload} />}
       {tab === 'inbox' && <Inbox siteId={site.id} data={data} displayName={team.displayName} onSaved={reload} />}
       {editing && (
