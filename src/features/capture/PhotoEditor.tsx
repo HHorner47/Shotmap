@@ -115,18 +115,43 @@ export function PhotoEditor({
     }
   };
 
+  // スマホでは「写真 → 場所と向き → 詳しい情報」の順に縦に並べ、
+  // 広い画面では左に写真と詳しい情報、右に図面と向きを並べる
   return (
     <Dialog title={title} onClose={onClose} wide>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <div className="flex flex-col gap-3">
+        <div className="lg:col-start-1 lg:row-start-1">
           {previewUrl ? (
-            <img src={previewUrl} alt="追加する写真" className="max-h-[40dvh] w-full rounded-lg bg-gray-100 object-contain" />
+            <img src={previewUrl} alt="追加する写真" className="max-h-[28dvh] w-full rounded-lg bg-gray-100 object-contain lg:max-h-[40dvh]" />
           ) : (
-            <div className="flex h-40 items-center justify-center rounded-lg bg-gray-100 text-sm text-gray-500">
+            <div className="flex h-32 items-center justify-center rounded-lg bg-gray-100 text-sm text-gray-500">
               {remote.error ?? '写真を読み込み中…'}
             </div>
           )}
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+        </div>
+        <div className="flex flex-col gap-3 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <PlacePicker
+            plans={data.plans}
+            points={data.points}
+            photos={data.photos}
+            planId={planId}
+            onPlanChange={setPlanId}
+            place={place}
+            onPlaceChange={setPlace}
+            overlay={(at, unit) =>
+              direction.deg === null ? null : (
+                <DirectionArrow x={at.x} y={at.y} angle={arrowAngle(direction.deg, at.plan.north_deg)} unit={unit} length={56} />
+              )
+            }
+          />
+          <DirectionInput
+            value={direction}
+            onChange={setDirection}
+            suggestCompass={target.kind === 'new' && target.fromCamera}
+          />
+        </div>
+        <div className="flex flex-col gap-3 lg:col-start-1 lg:row-start-2">
+          <div className="grid gap-3 sm:grid-cols-2">
             <TextField label="撮影日時" type="datetime-local" value={takenAt} onChange={(e) => setTakenAt(e.target.value)} />
             <TextField
               label="撮影者"
@@ -151,29 +176,14 @@ export function PhotoEditor({
             ))}
           </SelectField>
           <TextArea label="メモ" placeholder="例: D13 @200 かぶり厚 確認" value={memo} onChange={(e) => setMemo(e.target.value)} />
-          <DirectionInput
-            value={direction}
-            onChange={setDirection}
-            suggestCompass={target.kind === 'new' && target.fromCamera}
-          />
         </div>
-        <PlacePicker
-          plans={data.plans}
-          points={data.points}
-          photos={data.photos}
-          planId={planId}
-          onPlanChange={setPlanId}
-          place={place}
-          onPlaceChange={setPlace}
-          overlay={(at, unit) =>
-            direction.deg === null ? null : (
-              <DirectionArrow x={at.x} y={at.y} angle={arrowAngle(direction.deg, at.plan.north_deg)} unit={unit} length={56} />
-            )
-          }
-        />
       </div>
-      {error && <ErrorBox message={error} />}
-      <div className="sticky bottom-0 mt-3 flex flex-wrap gap-2 bg-white pt-2">
+      {error && (
+        <div className="mt-3">
+          <ErrorBox message={error} />
+        </div>
+      )}
+      <div className="sticky bottom-0 -mx-4 mt-3 flex flex-wrap gap-2 border-t border-gray-200 bg-white px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         <Button variant="primary" onClick={() => void save()} disabled={busy}>
           {busy ? '保存中…' : '保存'}
         </Button>

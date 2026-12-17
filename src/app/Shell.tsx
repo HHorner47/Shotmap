@@ -34,8 +34,8 @@ export function Shell<Id extends string>({
   return (
     <div className="flex min-h-dvh flex-col bg-gray-50 text-gray-900">
       <header className="sticky top-0 z-30 border-b border-gray-200 bg-white">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-2 px-3 py-2">
-          <span className="mr-auto text-base font-bold">撮影地点マップ</span>
+        <div className="mx-auto flex max-w-7xl items-center gap-2 px-3 py-2">
+          <span className="mr-auto min-w-0 truncate text-base font-bold">撮影地点マップ</span>
           <label className="sr-only" htmlFor="team-select">
             チーム
           </label>
@@ -43,7 +43,7 @@ export function Shell<Id extends string>({
             id="team-select"
             value={team.teamId}
             onChange={(e) => (e.target.value === ADD_TEAM ? onAddTeam() : onSwitchTeam(e.target.value))}
-            className="min-h-11 max-w-[50vw] rounded-lg border border-gray-300 bg-white px-2 text-sm"
+            className="min-h-11 w-32 min-w-0 rounded-lg border border-gray-300 bg-white px-2 text-sm sm:w-auto sm:max-w-xs"
           >
             {teams.map((t) => (
               <option key={t.teamId} value={t.teamId}>
@@ -52,13 +52,14 @@ export function Shell<Id extends string>({
             ))}
             <option value={ADD_TEAM}>＋ チームを追加</option>
           </select>
-          <Button variant="ghost" onClick={onSignOut}>
+          <Button variant="ghost" className="shrink-0 px-2" onClick={onSignOut}>
             ログアウト
           </Button>
         </div>
         {toolbar && <div className="mx-auto max-w-7xl px-3 pb-2">{toolbar}</div>}
-        <nav aria-label="画面の切り替え" className="mx-auto max-w-7xl overflow-x-auto px-1">
-          <div role="tablist" className="flex min-w-max">
+        {/* スマホでは4列に折り返し、横スクロールさせない（AGENTS.md 8章） */}
+        <nav aria-label="画面の切り替え" className="mx-auto max-w-7xl px-1">
+          <div role="tablist" className="grid grid-cols-4 sm:flex sm:flex-wrap">
             {tabs.map((tab) => (
               <button
                 key={tab.id}
@@ -66,7 +67,7 @@ export function Shell<Id extends string>({
                 role="tab"
                 aria-selected={current === tab.id}
                 onClick={() => onSelectTab(tab.id)}
-                className={`min-h-11 border-b-2 px-3 text-sm font-semibold whitespace-nowrap ${
+                className={`min-h-11 border-b-2 px-1 text-sm font-semibold whitespace-nowrap sm:px-3 ${
                   current === tab.id ? 'border-red-600 text-red-700' : 'border-transparent text-gray-600 hover:text-gray-900'
                 }`}
               >

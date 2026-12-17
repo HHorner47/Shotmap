@@ -55,7 +55,7 @@ function PlanList({ site, onPlansChanged }: { site: Site; onPlansChanged?: () =>
     <section className={section}>
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-lg font-bold">「{site.name}」の図面</h2>
-        <Button variant="primary" onClick={() => setAdding(true)}>
+        <Button variant="primary" className="shrink-0" onClick={() => setAdding(true)}>
           図面を追加
         </Button>
       </div>

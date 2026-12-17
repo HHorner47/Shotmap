@@ -151,7 +151,7 @@ export function ImageStage({ src, width, height, label, onTap, onHandleMove, chi
   const interactive = zoom.s > 1 || Boolean(onHandleMove);
 
   return (
-    <div className={`relative overflow-hidden rounded-lg border border-gray-200 bg-gray-100 ${className}`}>
+    <div className={`overflow-hidden rounded-lg border border-gray-200 bg-gray-100 ${className}`}>
       <svg
         ref={svg}
         role="img"
@@ -174,18 +174,22 @@ export function ImageStage({ src, width, height, label, onTap, onHandleMove, chi
         )}
         {children?.(unit)}
       </svg>
-      <div className="absolute top-2 right-2 flex flex-col gap-1">
-        <Button aria-label="拡大" className="bg-white/90 px-0 shadow" onClick={() => zoomBy(1.6)}>
+      {/* 拡大のボタンは画像の外に置く。図面の角に重なると、四隅やピンをタップできなくなるため */}
+      <div className="flex flex-wrap items-center gap-1 border-t border-gray-200 bg-white p-1">
+        <Button aria-label="拡大" variant="ghost" className="px-0 text-lg" onClick={() => zoomBy(1.6)}>
           ＋
         </Button>
-        <Button aria-label="縮小" className="bg-white/90 px-0 shadow" onClick={() => zoomBy(1 / 1.6)} disabled={zoom.s <= 1}>
+        <Button aria-label="縮小" variant="ghost" className="px-0 text-lg" onClick={() => zoomBy(1 / 1.6)} disabled={zoom.s <= 1}>
           －
         </Button>
-        {zoom.s > 1 && (
-          <Button className="bg-white/90 px-2 text-xs shadow" onClick={() => setZoom(initialZoom(width, height))}>
-            全体
+        {zoom.s > 1 ? (
+          <Button variant="ghost" className="px-2 text-xs" onClick={() => setZoom(initialZoom(width, height))}>
+            全体を表示
           </Button>
-        )}
+        ) : null}
+        <span className="ml-auto px-2 text-xs text-gray-500">
+          {zoom.s > 1 ? `${zoom.s.toFixed(1)}倍・ドラッグで移動` : '2本指やCtrl+ホイールでも拡大'}
+        </span>
       </div>
     </div>
   );
