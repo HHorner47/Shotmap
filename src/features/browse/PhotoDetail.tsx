@@ -40,6 +40,8 @@ export function PhotoDetail({
     { label: '向き', value: directionText(photo) },
     { label: '撮影日時', value: formatDateTime(photo.taken_at) },
     { label: '撮影者', value: photo.photographer || '未入力' },
+    { label: 'ラベル', value: photo.label ?? '—' },
+    { label: 'メモ', value: photo.memo ? <span className="whitespace-pre-wrap">{photo.memo}</span> : '—' },
   ];
 
   return (

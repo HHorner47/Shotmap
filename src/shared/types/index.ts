@@ -23,3 +23,5 @@ export type TeamContext = {
   role: TeamRole;
   displayName: string;
 };
+
+export { PHOTO_LABELS, toPhotoLabel, type PhotoLabel } from './labels';

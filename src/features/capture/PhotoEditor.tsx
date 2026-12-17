@@ -1,12 +1,14 @@
 import { useId, useState } from 'react';
 import { errorMessage, type SiteData } from '../../shared/db';
 import { arrowAngle, toDirectionSource } from '../../shared/geometry';
-import type { Photo } from '../../shared/types';
+import { PHOTO_LABELS, toPhotoLabel, type Photo, type PhotoLabel } from '../../shared/types';
 import {
   Button,
   Dialog,
   DirectionArrow,
   ErrorBox,
+  SelectField,
+  TextArea,
   TextField,
   fromLocalInput,
   toLocalInput,
@@ -17,7 +19,7 @@ import { addPhoto, updatePhoto, type PhotoFields, type Place } from './api';
 import { DirectionInput, type Direction } from './DirectionInput';
 import { PlacePicker } from './PlacePicker';
 import type { Prepared } from './prepare';
-import { check, photographerSchema, pointNameSchema } from './schema';
+import { check, memoSchema, photographerSchema, pointNameSchema } from './schema';
 
 // 写真1枚の情報を決めて保存する。新しい写真の追加と、保存済みの写真の編集の両方で使う
 
@@ -28,6 +30,7 @@ export function PhotoEditor({
   data,
   target,
   defaultPlanId,
+  defaultLabel,
   displayName,
   title,
   onSaved,
@@ -37,6 +40,8 @@ export function PhotoEditor({
   data: SiteData;
   target: EditTarget;
   defaultPlanId?: string | null;
+  /** 続けて追加するときの、前の写真のラベル */
+  defaultLabel?: PhotoLabel | null;
   /** チームでの自分の表示名。新しい写真の撮影者の初期値 */
   displayName: string;
   title: string;
@@ -58,6 +63,8 @@ export function PhotoEditor({
   });
   // 撮影者は、写真を追加する人の表示名を最初に入れ、別の人が撮った写真なら直す（spec.md 2章）
   const [photographer, setPhotographer] = useState(existing ? existing.photographer : displayName);
+  const [label, setLabel] = useState<PhotoLabel | null>(existing ? toPhotoLabel(existing.label) : (defaultLabel ?? null));
+  const [memo, setMemo] = useState(existing?.memo ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -83,6 +90,8 @@ export function PhotoEditor({
     }
     const who = check(photographerSchema, photographer);
     if (!who.ok) return setError(who.message);
+    const note = check(memoSchema, memo);
+    if (!note.ok) return setError(note.message);
     if (later && existing?.shot_point_id && !window.confirm('未分類に戻しますか？報告書に入っていれば、報告書からも外れます。')) return;
     const fields: PhotoFields = {
       taken_at: taken,
@@ -90,6 +99,8 @@ export function PhotoEditor({
       direction_deg: direction.deg,
       direction_source: direction.deg === null ? null : (direction.source ?? 'manual'),
       photographer: who.value,
+      label,
+      memo: note.value,
     };
     setBusy(true);
     try {
@@ -131,6 +142,15 @@ export function PhotoEditor({
               ))}
             </datalist>
           </div>
+          <SelectField label="ラベル" value={label ?? ''} onChange={(e) => setLabel(toPhotoLabel(e.target.value))}>
+            <option value="">なし</option>
+            {PHOTO_LABELS.map((l) => (
+              <option key={l} value={l}>
+                {l}
+              </option>
+            ))}
+          </SelectField>
+          <TextArea label="メモ" placeholder="例: D13 @200 かぶり厚 確認" value={memo} onChange={(e) => setMemo(e.target.value)} />
           <DirectionInput
             value={direction}
             onChange={setDirection}

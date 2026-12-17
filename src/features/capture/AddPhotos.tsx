@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { errorMessage, type SiteData } from '../../shared/db';
+import { toPhotoLabel, type PhotoLabel } from '../../shared/types';
 import { Button, ErrorBox, Notice } from '../../shared/ui';
 import { PhotoEditor } from './PhotoEditor';
 import { preparePhoto, type Prepared } from './prepare';
@@ -24,6 +25,7 @@ export function AddPhotos({
   const seq = useRef(0);
   const [savedCount, setSavedCount] = useState(0);
   const [lastPlanId, setLastPlanId] = useState<string | null>(null);
+  const [lastLabel, setLastLabel] = useState<PhotoLabel | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState<{ count: number; fromCamera: boolean } | null>(null);
@@ -122,6 +124,7 @@ export function AddPhotos({
           data={data}
           target={{ kind: 'new', prepared: current.prepared, fromCamera: current.fromCamera }}
           defaultPlanId={lastPlanId}
+          defaultLabel={lastLabel}
           displayName={displayName}
           title={queue.length ? `写真の場所を決める（あと${queue.length}枚）` : '写真の場所を決める'}
           onClose={() => {
@@ -131,6 +134,7 @@ export function AddPhotos({
           }}
           onSaved={(photo, planId) => {
             if (planId) setLastPlanId(planId);
+            setLastLabel(toPhotoLabel(photo.label));
             if (!photo.shot_point_id) setUnsortedCount((n) => n + 1);
             setSavedCount(savedCount + 1);
             onSaved();
