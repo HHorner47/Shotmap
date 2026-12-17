@@ -3,10 +3,12 @@ import { useEffect, useState } from 'react';
 import { lastOpened } from './app/lastOpened';
 import { Shell, type Tab } from './app/Shell';
 import { SiteSelect } from './app/SiteSelect';
+import { BrowsePlan } from './features/browse';
+import { AddPhotos, PhotoEditor } from './features/capture';
 import { SitesAndPlans } from './features/plans';
 import { LoginScreen, TeamSettings, TeamStart, listMyTeams } from './features/team';
-import { errorMessage, listSites, readSupabaseEnv, signOut, watchSession } from './shared/db';
-import type { TeamContext } from './shared/types';
+import { errorMessage, listSites, loadSiteData, readSupabaseEnv, signOut, watchSession, type SiteData } from './shared/db';
+import type { Photo, Site, TeamContext } from './shared/types';
 import { Button, ErrorBox, Loading, useAsync } from './shared/ui';
 
 // 画面全体の組み立て。features/ どうしは直接importできないので、ここでつなぐ（AGENTS.md 5章）
@@ -106,7 +108,7 @@ function TeamGate({ userId }: { userId: string }) {
   );
 }
 
-type TabId = 'setup' | 'team';
+type TabId = 'plan' | 'add' | 'setup' | 'team';
 
 function Workspace({
   team,
@@ -138,11 +140,14 @@ function Workspace({
     sitesQuery.reload();
   };
 
-  const [tab, setTab] = useState<TabId>('setup');
+  const [tab, setTab] = useState<TabId>(() => (lastOpened.siteId() ? 'plan' : 'setup'));
   const tabs: Tab<TabId>[] = [
+    { id: 'plan', label: '図面' },
+    { id: 'add', label: '写真を追加' },
     { id: 'setup', label: '現場と図面' },
     { id: 'team', label: 'チーム' },
   ];
+  const needsSite = tab === 'plan' || tab === 'add';
 
   return (
     <Shell
@@ -158,13 +163,54 @@ function Workspace({
     >
       {signOutError && <ErrorBox message={signOutError} />}
       {sitesQuery.state.status === 'error' && <ErrorBox message={sitesQuery.state.message} onRetry={sitesQuery.reload} />}
-      {tab === 'setup' &&
-        (sitesQuery.state.status === 'loading' ? (
-          <Loading />
-        ) : (
-          <SitesAndPlans teamId={team.teamId} sites={sites} site={site} onSitesChanged={onSitesChanged} />
-        ))}
+      {sitesQuery.state.status === 'loading' && tab !== 'team' && <Loading />}
+      {sitesQuery.state.status === 'ok' && needsSite && !site && (
+        <div className="p-4">
+          <ErrorBox message="現場がありません。「現場と図面」で現場を追加してください。" />
+        </div>
+      )}
+      {needsSite && site && <SiteScreens key={site.id} tab={tab} site={site} />}
+      {tab === 'setup' && sitesQuery.state.status === 'ok' && (
+        <SitesAndPlans teamId={team.teamId} sites={sites} site={site} onSitesChanged={onSitesChanged} />
+      )}
       {tab === 'team' && <TeamSettings team={team} onChanged={onTeamsChanged} onLeft={onTeamsChanged} />}
     </Shell>
+  );
+}
+
+/** 1つの現場のデータ（図面、地点、写真）を読み、写真の画面に渡す */
+function SiteScreens({ tab, site }: { tab: TabId; site: Site }) {
+  const { state, reload } = useAsync(() => loadSiteData(site.id), site.id);
+  const [editing, setEditing] = useState<Photo | null>(null);
+
+  if (state.status === 'loading') return <Loading />;
+  if (state.status === 'error') {
+    return (
+      <div className="p-4">
+        <ErrorBox message={state.message} onRetry={reload} />
+      </div>
+    );
+  }
+  const data: SiteData = state.data;
+
+  return (
+    <>
+      {tab === 'plan' && <BrowsePlan data={data} onEditPhoto={setEditing} />}
+      {tab === 'add' && <AddPhotos siteId={site.id} data={data} onSaved={reload} />}
+      {editing && (
+        <PhotoEditor
+          key={editing.id}
+          siteId={site.id}
+          data={data}
+          target={{ kind: 'existing', photo: editing }}
+          title="写真を編集"
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            reload();
+          }}
+        />
+      )}
+    </>
   );
 }

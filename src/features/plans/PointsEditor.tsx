@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { errorMessage } from '../../shared/db';
-import { SNAP_RADIUS_PX, calibrationFromColumns, nearestWithin, toMillimeters, type Point } from '../../shared/geometry';
+import { SNAP_RADIUS_PX, calibrationFromColumns, nearestWithin, pointNameAt, type Point } from '../../shared/geometry';
 import type { Plan, ShotPoint } from '../../shared/types';
 import { Button, DraftMark, Empty, ErrorBox, ImageStage, Loading, Pin, TextField, pinIdOf, useAsync } from '../../shared/ui';
 import { createShotPoint, deleteShotPoint, listShotPoints, updateShotPoint } from './api';
@@ -8,13 +8,6 @@ import { check, pointNameSchema } from './schema';
 
 // 撮影予定地点の登録。図面をタップして置き、名前を付ける。
 // 既存の地点の近くをタップしたら、新しく作らずにその地点を選ぶ（吸着）
-
-function defaultName(plan: Plan, p: Point, count: number): string {
-  const cal = calibrationFromColumns(plan);
-  if (!cal) return `地点${count + 1}`;
-  const { xMm, yMm } = toMillimeters(cal, p);
-  return `地点 X${(xMm / 1000).toFixed(1)} Y${(yMm / 1000).toFixed(1)}`;
-}
 
 export function PointsEditor({ plan, imageUrl }: { plan: Plan; imageUrl: string | null }) {
   const { state, reload } = useAsync(() => listShotPoints(plan.id), plan.id);
@@ -35,7 +28,7 @@ export function PointsEditor({ plan, imageUrl }: { plan: Plan; imageUrl: string 
     }
     setSelectedId(null);
     const at = { x: Math.round(p.x), y: Math.round(p.y) };
-    setDraft({ ...at, name: defaultName(plan, at, points.length) });
+    setDraft({ ...at, name: pointNameAt(calibrationFromColumns(plan), at, points.length) });
   };
 
   return (

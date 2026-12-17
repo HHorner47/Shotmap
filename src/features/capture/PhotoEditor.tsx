@@ -1,0 +1,105 @@
+import { useState } from 'react';
+import { errorMessage, type SiteData } from '../../shared/db';
+import type { Photo } from '../../shared/types';
+import { Button, Dialog, ErrorBox, TextField, fromLocalInput, toLocalInput, useObjectUrl, useSignedUrl } from '../../shared/ui';
+import { addPhoto, updatePhoto, type PhotoFields, type Place } from './api';
+import { PlacePicker } from './PlacePicker';
+import type { Prepared } from './prepare';
+import { check, pointNameSchema } from './schema';
+
+// 写真1枚の情報を決めて保存する。新しい写真の追加と、保存済みの写真の編集の両方で使う
+
+export type EditTarget = { kind: 'new'; prepared: Prepared } | { kind: 'existing'; photo: Photo };
+
+export function PhotoEditor({
+  siteId,
+  data,
+  target,
+  defaultPlanId,
+  title,
+  onSaved,
+  onClose,
+}: {
+  siteId: string;
+  data: SiteData;
+  target: EditTarget;
+  defaultPlanId?: string | null;
+  title: string;
+  onSaved: (photo: Photo, planId: string | null) => void;
+  onClose: () => void;
+}) {
+  const existing = target.kind === 'existing' ? target.photo : null;
+  const existingPoint = existing?.shot_point_id ? data.points.find((p) => p.id === existing.shot_point_id) : undefined;
+
+  const [planId, setPlanId] = useState<string | null>(
+    existingPoint?.plan_id ?? (data.plans.some((p) => p.id === defaultPlanId) ? (defaultPlanId ?? null) : null) ?? data.plans[0]?.id ?? null,
+  );
+  const [place, setPlace] = useState<Place | null>(existingPoint ? { kind: 'point', pointId: existingPoint.id } : null);
+  const [takenAt, setTakenAt] = useState(toLocalInput(existing?.taken_at ?? (target.kind === 'new' ? target.prepared.takenAt : '')));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const localUrl = useObjectUrl(target.kind === 'new' ? target.prepared.image : null);
+  const remote = useSignedUrl('photos', existing?.image_path ?? null);
+  const previewUrl = localUrl ?? remote.url;
+
+  const save = async () => {
+    setError('');
+    const taken = fromLocalInput(takenAt);
+    if (!taken) return setError('撮影日時を入れてください');
+    if (!place) return setError('図面をタップして、撮った場所を選んでください');
+    let finalPlace: Place = place;
+    if (place.kind === 'new') {
+      const n = check(pointNameSchema, place.name);
+      if (!n.ok) return setError(n.message);
+      finalPlace = { ...place, name: n.value };
+    }
+    const fields: PhotoFields = { taken_at: taken };
+    setBusy(true);
+    try {
+      const saved =
+        target.kind === 'new'
+          ? await addPhoto({ siteId, image: target.prepared.image, thumb: target.prepared.thumb, place: finalPlace, plans: data.plans, fields })
+          : await updatePhoto(target.photo, { place: finalPlace, plans: data.plans, fields });
+      onSaved(saved, planId);
+    } catch (e) {
+      setError(errorMessage(e));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog title={title} onClose={onClose} wide>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <div className="flex flex-col gap-3">
+          {previewUrl ? (
+            <img src={previewUrl} alt="追加する写真" className="max-h-[40dvh] w-full rounded-lg bg-gray-100 object-contain" />
+          ) : (
+            <div className="flex h-40 items-center justify-center rounded-lg bg-gray-100 text-sm text-gray-500">
+              {remote.error ?? '写真を読み込み中…'}
+            </div>
+          )}
+          <TextField label="撮影日時" type="datetime-local" value={takenAt} onChange={(e) => setTakenAt(e.target.value)} />
+        </div>
+        <PlacePicker
+          plans={data.plans}
+          points={data.points}
+          photos={data.photos}
+          planId={planId}
+          onPlanChange={setPlanId}
+          place={place}
+          onPlaceChange={setPlace}
+        />
+      </div>
+      {error && <ErrorBox message={error} />}
+      <div className="sticky bottom-0 mt-3 flex flex-wrap gap-2 bg-white pt-2">
+        <Button variant="primary" onClick={() => void save()} disabled={busy}>
+          {busy ? '保存中…' : '保存'}
+        </Button>
+        <Button onClick={onClose} disabled={busy}>
+          やめる
+        </Button>
+      </div>
+    </Dialog>
+  );
+}

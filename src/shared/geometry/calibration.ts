@@ -72,3 +72,10 @@ export function formatPosition(c: Calibration | null, p: Point): string {
   const { xMm, yMm } = toMillimeters(c, p);
   return `X ${formatMeters(xMm)} / Y ${formatMeters(yMm)}（目安）`;
 }
+
+/** 新しい地点の名前の初期値。基準点があれば座標から作る */
+export function pointNameAt(c: Calibration | null, p: Point, count: number): string {
+  if (!c) return `地点${count + 1}`;
+  const { xMm, yMm } = toMillimeters(c, p);
+  return `地点 X${(xMm / 1000).toFixed(1)} Y${(yMm / 1000).toFixed(1)}`;
+}

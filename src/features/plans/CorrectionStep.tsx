@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { errorMessage } from '../../shared/db';
 import { correctedSize, type Paper, type Point, type Quad } from '../../shared/geometry';
 import { canvasToJpeg, nextFrame, warpCanvas } from '../../shared/media';
-import { Button, ErrorBox, SelectField, TextField } from '../../shared/ui';
+import { Button, ErrorBox, SelectField, TextField, useObjectUrl } from '../../shared/ui';
 import { CornerEditor } from './CornerEditor';
 import { quadFrom } from './quad';
 
@@ -18,20 +18,6 @@ const paperOptions: [PaperKind, string][] = [
   ['from-photo', '写真の形から推定する'],
   ['custom', '横と縦の比率を入れる'],
 ];
-
-function useObjectUrl(blob: Blob | null): string | null {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!blob) return;
-    const u = URL.createObjectURL(blob);
-    setUrl(u);
-    return () => {
-      URL.revokeObjectURL(u);
-      setUrl(null);
-    };
-  }, [blob]);
-  return url;
-}
 
 export function CorrectionStep({
   source,

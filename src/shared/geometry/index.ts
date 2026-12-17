@@ -18,6 +18,7 @@ export {
   checkCalibration,
   formatMeters,
   formatPosition,
+  pointNameAt,
   toMillimeters,
   type Calibration,
   type CalibrationColumns,

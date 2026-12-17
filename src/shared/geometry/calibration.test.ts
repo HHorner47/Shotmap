@@ -5,6 +5,7 @@ import {
   checkCalibration,
   formatMeters,
   formatPosition,
+  pointNameAt,
   toMillimeters,
   type Calibration,
 } from './calibration';
@@ -67,5 +68,14 @@ describe('表示', () => {
     expect(formatMeters(12345)).toBe('12.35 m');
     expect(formatPosition(null, { x: 0, y: 0 })).toBe('基準点が未設定');
     expect(formatPosition(cal, { x: 500, y: 60 })).toBe('X 14.40 m / Y 0.00 m（目安）');
+  });
+});
+
+describe('地点の名前の初期値', () => {
+  it('基準点があれば座標から作る', () => {
+    expect(pointNameAt(cal, { x: 500, y: 60 }, 3)).toBe('地点 X14.4 Y0.0');
+  });
+  it('基準点がなければ番号にする', () => {
+    expect(pointNameAt(null, { x: 0, y: 0 }, 3)).toBe('地点4');
   });
 });
