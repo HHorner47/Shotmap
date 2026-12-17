@@ -88,12 +88,16 @@ export async function addPhoto(input: {
   }
 }
 
-/** 読み込んだときの updated_at を条件にして、他の人の変更を上書きしない（spec.md 6章） */
+/**
+ * 読み込んだときの updated_at を条件にして、他の人の変更を上書きしない（spec.md 6章）。
+ * 未分類に戻すときは、報告書からも外す（spec.md 8章）
+ */
 export async function updatePhoto(
   photo: Photo,
   input: { place: Place | null; plans: Plan[]; fields: Partial<PhotoFields> },
 ): Promise<Photo> {
   const resolved = await resolvePlace(input.place, input.plans);
+  let updated: Photo;
   try {
     const { data, error } = await getSupabase()
       .from('photos')
@@ -102,9 +106,14 @@ export async function updatePhoto(
       .eq('updated_at', photo.updated_at)
       .select();
     if (error) throw error;
-    return firstUpdated(data);
+    updated = firstUpdated(data);
   } catch (error) {
     await removePointQuietly(resolved.createdPointId);
     throw error;
   }
+  if (photo.shot_point_id && !updated.shot_point_id) {
+    const { error } = await getSupabase().from('report_photos').delete().eq('photo_id', photo.id);
+    if (error) throw new Error(`未分類に戻しましたが、報告書から外せませんでした。報告書の画面で外してください（${error.message}）`);
+  }
+  return updated;
 }

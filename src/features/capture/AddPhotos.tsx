@@ -25,6 +25,7 @@ export function AddPhotos({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState<{ count: number; fromCamera: boolean } | null>(null);
+  const [unsortedCount, setUnsortedCount] = useState(0);
 
   /** 次の写真を開く。読めない写真は飛ばして、残りを続ける */
   const openNext = async (files: File[], fromCamera: boolean, savedSoFar: number) => {
@@ -59,6 +60,7 @@ export function AddPhotos({
     if (!files.length) return;
     setDone(null);
     setSavedCount(0);
+    setUnsortedCount(0);
     void openNext(files, fromCamera, 0);
   };
 
@@ -100,7 +102,10 @@ export function AddPhotos({
       {error && <ErrorBox message={error} />}
       {done && (
         <div className="flex flex-col gap-2">
-          <Notice>{done.count}枚を保存しました。</Notice>
+          <Notice>
+            {done.count}枚を保存しました。
+            {unsortedCount > 0 && `そのうち${unsortedCount}枚は未分類です。「未分類」で後から場所を決めます。`}
+          </Notice>
           {done.fromCamera && (
             <Button variant="primary" className="self-start" onClick={() => camera.current?.click()}>
               続けて撮る
@@ -121,8 +126,9 @@ export function AddPhotos({
             setQueue([]);
             if (savedCount > 0) setDone({ count: savedCount, fromCamera: current.fromCamera });
           }}
-          onSaved={(_photo, planId) => {
-            setLastPlanId(planId);
+          onSaved={(photo, planId) => {
+            if (planId) setLastPlanId(planId);
+            if (!photo.shot_point_id) setUnsortedCount((n) => n + 1);
             setSavedCount(savedCount + 1);
             onSaved();
             void openNext(queue, current.fromCamera, savedCount + 1);

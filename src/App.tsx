@@ -4,12 +4,12 @@ import { lastOpened } from './app/lastOpened';
 import { Shell, type Tab } from './app/Shell';
 import { SiteSelect } from './app/SiteSelect';
 import { BrowsePlan } from './features/browse';
-import { AddPhotos, PhotoEditor } from './features/capture';
+import { AddPhotos, Inbox, PhotoEditor } from './features/capture';
 import { SitesAndPlans } from './features/plans';
 import { LoginScreen, TeamSettings, TeamStart, listMyTeams } from './features/team';
 import { errorMessage, listSites, loadSiteData, readSupabaseEnv, signOut, watchSession, type SiteData } from './shared/db';
 import type { Photo, Site, TeamContext } from './shared/types';
-import { Button, ErrorBox, Loading, useAsync } from './shared/ui';
+import { Button, ErrorBox, Loading, useAsync, type AsyncState } from './shared/ui';
 
 // 画面全体の組み立て。features/ どうしは直接importできないので、ここでつなぐ（AGENTS.md 5章）
 // ログイン → チームを選ぶ → 各機能の画面、の順に進む
@@ -108,7 +108,10 @@ function TeamGate({ userId }: { userId: string }) {
   );
 }
 
-type TabId = 'plan' | 'add' | 'setup' | 'team';
+type TabId = 'plan' | 'add' | 'inbox' | 'setup' | 'team';
+
+/** 現場のデータ（図面、地点、写真）を使う画面 */
+const SITE_TABS: readonly TabId[] = ['plan', 'add', 'inbox'];
 
 function Workspace({
   team,
@@ -140,14 +143,23 @@ function Workspace({
     sitesQuery.reload();
   };
 
+  // 現場のデータは、タブを切り替えても持ち続け、写真の画面を開くたびに読み込み直す
+  const siteData = useAsync(() => (site ? loadSiteData(site.id) : Promise.resolve(null)), site?.id ?? '');
+  const unsorted = siteData.state.status === 'ok' ? (siteData.state.data?.photos.filter((p) => !p.shot_point_id).length ?? 0) : 0;
+
   const [tab, setTab] = useState<TabId>(() => (lastOpened.siteId() ? 'plan' : 'setup'));
   const tabs: Tab<TabId>[] = [
     { id: 'plan', label: '図面' },
     { id: 'add', label: '写真を追加' },
+    { id: 'inbox', label: '未分類', badge: unsorted },
     { id: 'setup', label: '現場と図面' },
     { id: 'team', label: 'チーム' },
   ];
-  const needsSite = tab === 'plan' || tab === 'add';
+  const needsSite = SITE_TABS.includes(tab);
+  const selectTab = (id: TabId) => {
+    setTab(id);
+    if (SITE_TABS.includes(id)) siteData.reload();
+  };
 
   return (
     <Shell
@@ -159,7 +171,7 @@ function Workspace({
       toolbar={<SiteSelect sites={sites} site={site} onSelect={chooseSite} />}
       tabs={tabs}
       current={tab}
-      onSelectTab={setTab}
+      onSelectTab={selectTab}
     >
       {signOutError && <ErrorBox message={signOutError} />}
       {sitesQuery.state.status === 'error' && <ErrorBox message={sitesQuery.state.message} onRetry={sitesQuery.reload} />}
@@ -169,18 +181,33 @@ function Workspace({
           <ErrorBox message="現場がありません。「現場と図面」で現場を追加してください。" />
         </div>
       )}
-      {needsSite && site && <SiteScreens key={site.id} tab={tab} site={site} />}
+      {needsSite && site && <SiteScreens tab={tab} site={site} state={siteData.state} reload={siteData.reload} />}
       {tab === 'setup' && sitesQuery.state.status === 'ok' && (
-        <SitesAndPlans teamId={team.teamId} sites={sites} site={site} onSitesChanged={onSitesChanged} />
+        <SitesAndPlans
+          teamId={team.teamId}
+          sites={sites}
+          site={site}
+          onSitesChanged={onSitesChanged}
+          onPlansChanged={siteData.reload}
+        />
       )}
       {tab === 'team' && <TeamSettings team={team} onChanged={onTeamsChanged} onLeft={onTeamsChanged} />}
     </Shell>
   );
 }
 
-/** 1つの現場のデータ（図面、地点、写真）を読み、写真の画面に渡す */
-function SiteScreens({ tab, site }: { tab: TabId; site: Site }) {
-  const { state, reload } = useAsync(() => loadSiteData(site.id), site.id);
+/** 写真の画面。現場のデータを渡し、写真の編集はどの画面から開いても同じものを使う */
+function SiteScreens({
+  tab,
+  site,
+  state,
+  reload,
+}: {
+  tab: TabId;
+  site: Site;
+  state: AsyncState<SiteData | null>;
+  reload: () => void;
+}) {
   const [editing, setEditing] = useState<Photo | null>(null);
 
   if (state.status === 'loading') return <Loading />;
@@ -191,12 +218,14 @@ function SiteScreens({ tab, site }: { tab: TabId; site: Site }) {
       </div>
     );
   }
-  const data: SiteData = state.data;
+  const data = state.data;
+  if (!data) return <Loading />;
 
   return (
     <>
       {tab === 'plan' && <BrowsePlan data={data} onEditPhoto={setEditing} />}
       {tab === 'add' && <AddPhotos siteId={site.id} data={data} onSaved={reload} />}
+      {tab === 'inbox' && <Inbox siteId={site.id} data={data} onSaved={reload} />}
       {editing && (
         <PhotoEditor
           key={editing.id}

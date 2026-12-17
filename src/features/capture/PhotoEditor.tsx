@@ -60,17 +60,19 @@ export function PhotoEditor({
   const remote = useSignedUrl('photos', existing?.image_path ?? null);
   const previewUrl = localUrl ?? remote.url;
 
-  const save = async () => {
+  /** later = 場所はあとで（未分類） */
+  const save = async (later = false) => {
     setError('');
     const taken = fromLocalInput(takenAt);
     if (!taken) return setError('撮影日時を入れてください');
-    if (!place) return setError('図面をタップして、撮った場所を選んでください');
-    let finalPlace: Place = place;
-    if (place.kind === 'new') {
-      const n = check(pointNameSchema, place.name);
+    if (!later && !place) return setError('図面をタップして、撮った場所を選んでください。急ぐときは「場所はあとで」を押します');
+    let finalPlace: Place | null = later ? null : place;
+    if (finalPlace?.kind === 'new') {
+      const n = check(pointNameSchema, finalPlace.name);
       if (!n.ok) return setError(n.message);
-      finalPlace = { ...place, name: n.value };
+      finalPlace = { ...finalPlace, name: n.value };
     }
+    if (later && existing?.shot_point_id && !window.confirm('未分類に戻しますか？報告書に入っていれば、報告書からも外れます。')) return;
     const fields: PhotoFields = {
       taken_at: taken,
       // 向きが空なら、向きの出どころも空（spec.md 2章）
@@ -83,7 +85,7 @@ export function PhotoEditor({
         target.kind === 'new'
           ? await addPhoto({ siteId, image: target.prepared.image, thumb: target.prepared.thumb, place: finalPlace, plans: data.plans, fields })
           : await updatePhoto(target.photo, { place: finalPlace, plans: data.plans, fields });
-      onSaved(saved, planId);
+      onSaved(saved, later ? null : planId);
     } catch (e) {
       setError(errorMessage(e));
       setBusy(false);
@@ -127,6 +129,9 @@ export function PhotoEditor({
       <div className="sticky bottom-0 mt-3 flex flex-wrap gap-2 bg-white pt-2">
         <Button variant="primary" onClick={() => void save()} disabled={busy}>
           {busy ? '保存中…' : '保存'}
+        </Button>
+        <Button onClick={() => void save(true)} disabled={busy}>
+          {target.kind === 'new' ? '場所はあとで' : existing?.shot_point_id ? '未分類に戻す' : '未分類のまま保存'}
         </Button>
         <Button onClick={onClose} disabled={busy}>
           やめる

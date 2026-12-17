@@ -1,5 +1,6 @@
-import type { Photo } from '../../shared/types';
-import { formatDateTime, useSignedUrls } from '../../shared/ui';
+import type { Photo } from '../types';
+import { formatDateTime } from './format';
+import { useSignedUrls } from './useSignedUrls';
 
 // 写真の小さい画像を並べる。押すと詳しく見る
 

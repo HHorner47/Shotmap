@@ -2,9 +2,8 @@ import { useState } from 'react';
 import type { SiteData } from '../../shared/db';
 import { SNAP_RADIUS_PX, arrowAngle, calibrationFromColumns, formatPosition, nearestWithin } from '../../shared/geometry';
 import type { Photo } from '../../shared/types';
-import { Button, DirectionWedge, Empty, ErrorBox, ImageStage, Pin, pinIdOf, useSignedUrl } from '../../shared/ui';
+import { Button, DirectionWedge, Empty, ErrorBox, ImageStage, PhotoThumbs, Pin, pinIdOf, useSignedUrl } from '../../shared/ui';
 import { PhotoDetail } from './PhotoDetail';
-import { PhotoThumbs } from './PhotoThumbs';
 
 // 「図面」の画面。図面の上に、写真のある地点と撮影予定地点を出す。
 // 地点を押すと、その地点の写真が並ぶ。PCでは図面と写真を横に並べる
