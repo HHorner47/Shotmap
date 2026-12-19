@@ -20,10 +20,14 @@ AIエージェントも人も、作業の前に両方を読んでください。
 
 ## いまの状態
 
-本実装はこれから始めます。リポジトリにあるのは次のものだけです。
+「最初の版で作るもの」は、すべて実装して `main` にマージ済みです（Issue #1〜#11）。
 
+- `src/`: 本実装（Vite + React + TypeScript）
+- `supabase/migrations/`: DB、Storage、RLSのマイグレーション
 - `AGENTS.md`、`spec.md`: 開発のルールと仕様
 - `prototype/index.html`: 統合プロトタイプ（参考用。後述）
+
+「余裕があれば作る」ものは、チームで選んでから着手します（AGENTS.md の2章）。
 
 ## 最初の版で作るもの（仮）
 
@@ -55,7 +59,7 @@ AIエージェントも人も、作業の前に両方を読んでください。
 
 ## 開発の始め方
 
-土台（`package.json` など）はまだありません。土台ができたら、次のコマンドで動かします。
+次のコマンドで動かします。
 
 ```sh
 npm install
@@ -66,7 +70,8 @@ npm test           # テスト
 npm run build      # ビルド
 ```
 
-- 環境変数は `.env.example` を写して `.env` を作ります。`.env` はコミットしません
+- 環境変数は `.env.example` を写して `.env` を作り、`VITE_SUPABASE_URL` と `VITE_SUPABASE_PUBLISHABLE_KEY` を入れます。`.env` はコミットしません
+- DBは `supabase/migrations/` のマイグレーションで作ります。適用は人の許可を得てから行います
 - `VITE_` で始まる環境変数はブラウザに公開されます。Supabaseの `service_role` キーなど、秘密のキーは入れません
 - DBの型は手で書かず、`npx supabase gen types typescript --local > src/shared/types/database.ts` で作ります（spec.md の9章）
 - スマホのコンパスはHTTPSでないと動きません
@@ -77,6 +82,7 @@ PRの前に `npm run typecheck`、`npm run lint`、`npm test`、`npm run build` 
 
 ```text
 src/
+  app/         画面の枠、チームと現場の選択、最後に開いた現場の記憶
   features/
     team/      ログイン、チーム、招待、メンバー
     plans/     図面の登録、ゆがみ補正、基準点、予定地点
@@ -87,6 +93,7 @@ src/
     types/     共通の型とZodスキーマ
     geometry/  座標、向き、射影変換の計算（Reactに依存しない）
     db/        Supabaseとの通信
+    media/     画像の読み込み、補正、JPEG化、ファイルの保存
     ui/        共通の部品
 supabase/
   migrations/  DBの変更履歴

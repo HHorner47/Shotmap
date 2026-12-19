@@ -59,7 +59,7 @@
 
 ## 4. コマンド
 
-土台を作るときに、`package.json`へ次の名前で用意する。
+`package.json` に次の名前で用意してある。
 
 ```sh
 npm install
@@ -74,6 +74,7 @@ npm run build      # ビルド
 
 ```text
 src/
+  app/         画面の枠、チームと現場の選択、最後に開いた現場の記憶
   features/
     team/      ログイン、チーム、招待、メンバー
     plans/     図面の登録、ゆがみ補正、基準点、予定地点
@@ -84,6 +85,7 @@ src/
     types/     共通の型とZodスキーマ
     geometry/  座標、向き、射影変換の計算（Reactに依存しない）
     db/        Supabaseとの通信
+    media/     画像の読み込み、補正、JPEG化、ファイルの保存
     ui/        共通の部品
 supabase/
   migrations/  DBの変更履歴
