@@ -78,6 +78,26 @@ npm run build      # ビルド
 
 PRの前に `npm run typecheck`、`npm run lint`、`npm test`、`npm run build` を通してください。
 
+### 手元のSupabaseで動かす
+
+Docker が必要です。リポジトリには `supabase/config.toml` がないので、最初に一度だけ `supabase init` を実行します。
+
+```sh
+npx supabase init       # 初回だけ。supabase/config.toml を作る
+npx supabase start      # DB、ログイン、Storageを起動する
+npx supabase db reset   # supabase/migrations を最初から適用する（手元のデータは消える）
+npx supabase status     # API URL と Publishable key を表示する
+```
+
+`.env` に次のように入れて、`npm run dev` で表示されたURL（http://localhost:5173）を開きます。ログインはメールアドレスとパスワードで、最初に新規登録してからチームを作ります。
+
+```text
+VITE_SUPABASE_URL=http://127.0.0.1:54321
+VITE_SUPABASE_PUBLISHABLE_KEY=（supabase status に出た Publishable key）
+```
+
+クラウドのSupabaseを使うときは、SQL Editorでマイグレーションを実行し、プロジェクトのURLとPublishable keyを `.env` に入れます。
+
 ## フォルダ（仮）
 
 ```text
