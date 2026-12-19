@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SiteData } from '../../shared/db';
 import type { Photo, Plan, ShotPoint } from '../../shared/types';
-import { emptyQuery, floorsOf, searchPhotos } from './search';
+import { emptyQuery, floorsOf, searchPhotos } from './searchPhotos';
 
 const plan = (id: string, name: string, floor: string): Plan => ({
   id,
