@@ -3,7 +3,7 @@ import type { SiteData } from '../../shared/db';
 import { PHOTO_LABELS, type Photo } from '../../shared/types';
 import { Button, Empty, PhotoThumbs, SelectField, TextField, formatDateTime } from '../../shared/ui';
 import { PhotoDetail } from './PhotoDetail';
-import { emptyQuery, floorsOf, searchPhotos, type SearchQuery } from './search';
+import { emptyQuery, floorsOf, searchPhotos, type SearchQuery } from './searchPhotos';
 
 // 「探す」の画面。キーワード、階、ラベル、撮影日で写真を絞り込む
 
