@@ -224,6 +224,48 @@ export type Database = {
           },
         ];
       };
+      rooms: {
+        Row: {
+          created_at: string;
+          id: string;
+          name: string;
+          plan_id: string;
+          plan_image_path: string;
+          site_id: string;
+          updated_at: string;
+          vertices: NonNullable<Json>;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          name: string;
+          plan_id: string;
+          plan_image_path: string;
+          site_id: string;
+          updated_at?: string;
+          vertices: NonNullable<Json>;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          name?: string;
+          plan_id?: string;
+          plan_image_path?: string;
+          site_id?: string;
+          updated_at?: string;
+          vertices?: NonNullable<Json>;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "rooms_site_id_plan_id_fkey";
+            columns: ["site_id", "plan_id"];
+            isOneToOne: false;
+            referencedRelation: "plans";
+            referencedColumns: ["site_id", "id"];
+          },
+        ];
+      };
       shot_points: {
         Row: {
           created_at: string;
