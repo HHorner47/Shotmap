@@ -7,8 +7,18 @@ import {
   storagePaths,
   uploadImage,
 } from '../../shared/db';
-import { calibrationToColumns, insideImage, type Calibration, type Quad } from '../../shared/geometry';
+import {
+  calibrationFromColumns,
+  calibrationToColumns,
+  checkCalibration,
+  clampToImage,
+  insideImage,
+  recorrectPoint,
+  type Calibration,
+  type Quad,
+} from '../../shared/geometry';
 import type { Plan, ShotPoint, Site } from '../../shared/types';
+import { readCorners } from './schema';
 
 // 現場と図面のDB操作
 
@@ -101,19 +111,51 @@ export async function createPlan(input: NewPlan): Promise<Plan> {
 }
 
 /**
- * ゆがみ補正のやり直し。新しいファイル名で保存し、DBの更新が成功してから古いファイルを消す（spec.md 5章）
+ * ゆがみ補正のやり直し。新しいファイル名で保存し、DBの更新が成功してから古いファイルを消す（spec.md 5章）。
+ * 撮影地点と基準点の位置(px)も、元の写真の同じ場所を指すように新しい補正に移す。
+ * 図面の外に出た地点は、図面の端に寄せる（spec.md 8章「撮影地点が図面の画像の範囲内にあること」）
  */
 export async function replaceCorrection(
   plan: Plan,
   input: { corrected: Blob; width: number; height: number; corners: Quad },
 ): Promise<Plan> {
+  const oldCorners = readCorners(plan.corners);
+  if (!oldCorners) throw new Error('図面の四隅の記録が読めません。読み込み直してください');
+  const move = recorrectPoint(
+    { corners: oldCorners, width: plan.width, height: plan.height },
+    { corners: input.corners, width: input.width, height: input.height },
+  );
+
+  // 先に新しい位置をすべて計算し、計算できなければ何も保存しない
+  const points = await listShotPoints(plan.id);
+  const movedPoints = points.map((p) => ({
+    id: p.id,
+    site_id: p.site_id,
+    plan_id: p.plan_id,
+    name: p.name,
+    planned: p.planned,
+    ...clampToImage(move(p), input.width, input.height),
+  }));
+  const calibration = calibrationFromColumns(plan);
+  const movedCalibration = calibration && {
+    a: { ...calibration.a, ...move(calibration.a) },
+    b: { ...calibration.b, ...move(calibration.b) },
+  };
+  if (movedCalibration) checkCalibration(movedCalibration);
+
   const path = storagePaths.planCorrected(plan.site_id, plan.id);
   await uploadImage('plans', path, input.corrected);
   let updated: Plan;
   try {
     const { data, error } = await getSupabase()
       .from('plans')
-      .update({ image_path: path, width: input.width, height: input.height, corners: input.corners })
+      .update({
+        image_path: path,
+        width: input.width,
+        height: input.height,
+        corners: input.corners,
+        ...calibrationToColumns(movedCalibration),
+      })
       .eq('id', plan.id)
       .eq('updated_at', plan.updated_at)
       .select();
@@ -123,6 +165,32 @@ export async function replaceCorrection(
     await removeFilesQuietly('plans', [path]);
     throw error;
   }
+
+  if (movedPoints.length) {
+    // 変わる行を1回でまとめて送る。失敗したら図面を元の補正に戻す
+    const { error } = await getSupabase().from('shot_points').upsert(movedPoints, { onConflict: 'id' });
+    if (error) {
+      const { error: rollbackError } = await getSupabase()
+        .from('plans')
+        .update({
+          image_path: plan.image_path,
+          width: plan.width,
+          height: plan.height,
+          corners: plan.corners,
+          ...calibrationToColumns(calibration),
+        })
+        .eq('id', plan.id)
+        .eq('updated_at', updated.updated_at);
+      if (rollbackError) {
+        throw new Error(
+          `補正は保存しましたが、撮影地点の位置を移せませんでした。地点の位置を確かめてください（${error.message}）`,
+        );
+      }
+      await removeFilesQuietly('plans', [path]);
+      throw error;
+    }
+  }
+
   await removeFilesQuietly('plans', [plan.image_path]);
   return updated;
 }
