@@ -8,6 +8,7 @@ export type TeamMember = Tables<'team_members'>;
 export type TeamInvite = Tables<'team_invites'>;
 export type Site = Tables<'sites'>;
 export type Plan = Tables<'plans'>;
+export type Room = Tables<'rooms'>;
 export type ShotPoint = Tables<'shot_points'>;
 export type Photo = Tables<'photos'>;
 export type Report = Tables<'reports'>;
