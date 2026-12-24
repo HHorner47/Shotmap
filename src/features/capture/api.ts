@@ -117,3 +117,14 @@ export async function updatePhoto(
   }
   return updated;
 }
+
+/**
+ * 写真を消す。報告書からは外部キーで自動的に外れる（spec.md 4章）。
+ * 行を消した後に画像を消す。画像が消せなくても、行がないので画面には出ない
+ */
+export async function deletePhoto(photo: Photo): Promise<void> {
+  const { data, error } = await getSupabase().from('photos').delete().eq('id', photo.id).select('id');
+  if (error) throw error;
+  if (!data.length) throw new Error('写真が見つかりません。他の人が先に消したかもしれません。読み込み直してください');
+  await removeFilesQuietly('photos', [photo.image_path, photo.thumb_path]);
+}
