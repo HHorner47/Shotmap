@@ -35,10 +35,11 @@ export function PlanEditor({
     try {
       // 地点がある図面で四隅を変えるときは、必ず警告を出す（AGENTS.md 7章）
       const points = await countShotPoints(plan.id);
+      // ピンと基準点は新しい補正に合わせて移すが、四隅の取り方しだいで絵とずれたり、端に寄ったりする
       const warning =
         points > 0
-          ? `この図面には撮影地点が${points}か所あります。四隅を変えると、ピンと基準点の位置が図面の絵とずれることがあります。続けますか？`
-          : '四隅をやり直すと、基準点の位置が図面の絵とずれることがあります。続けますか？';
+          ? `この図面には撮影地点が${points}か所あります。四隅を変えると、ピンと基準点の位置を新しい補正に合わせて移します。図面の外に出たピンは端に寄せます。保存した後に位置を確かめてください。続けますか？`
+          : '四隅をやり直すと、基準点の位置を新しい補正に合わせて移します。保存した後に位置を確かめてください。続けますか？';
       if (!window.confirm(warning)) return;
       setRedo(await loadSource(await downloadFile('plans', plan.original_image_path)));
     } catch (e) {

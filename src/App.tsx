@@ -250,6 +250,10 @@ function SiteScreens({
             setEditing(null);
             reload();
           }}
+          onDeleted={() => {
+            setEditing(null);
+            reload();
+          }}
         />
       )}
     </>

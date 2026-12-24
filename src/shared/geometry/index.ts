@@ -24,6 +24,7 @@ export {
   type CalibrationColumns,
   type RefPoint,
 } from './calibration';
+export { recorrectPoint, type CorrectionFrame } from './recorrect';
 export { SNAP_RADIUS_PX, nearestWithin } from './snap';
 export {
   DIRECTION_SOURCES,
