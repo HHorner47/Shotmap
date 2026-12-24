@@ -15,7 +15,7 @@ import {
   useObjectUrl,
   useSignedUrl,
 } from '../../shared/ui';
-import { addPhoto, updatePhoto, type PhotoFields, type Place } from './api';
+import { addPhoto, deletePhoto, updatePhoto, type PhotoFields, type Place } from './api';
 import { DirectionInput, type Direction } from './DirectionInput';
 import { PlacePicker } from './PlacePicker';
 import type { Prepared } from './prepare';
@@ -34,6 +34,7 @@ export function PhotoEditor({
   displayName,
   title,
   onSaved,
+  onDeleted,
   onClose,
 }: {
   siteId: string;
@@ -46,6 +47,8 @@ export function PhotoEditor({
   displayName: string;
   title: string;
   onSaved: (photo: Photo, planId: string | null) => void;
+  /** 保存済みの写真を消したとき。渡したときだけ「写真を消す」を出す */
+  onDeleted?: () => void;
   onClose: () => void;
 }) {
   const existing = target.kind === 'existing' ? target.photo : null;
@@ -109,6 +112,20 @@ export function PhotoEditor({
           ? await addPhoto({ siteId, image: target.prepared.image, thumb: target.prepared.thumb, place: finalPlace, plans: data.plans, fields })
           : await updatePhoto(target.photo, { place: finalPlace, plans: data.plans, fields });
       onSaved(saved, later ? null : planId);
+    } catch (e) {
+      setError(errorMessage(e));
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    if (!existing || !onDeleted) return;
+    if (!window.confirm('この写真を消しますか？報告書に入っていれば、報告書からも外れます。元に戻せません。')) return;
+    setError('');
+    setBusy(true);
+    try {
+      await deletePhoto(existing);
+      onDeleted();
     } catch (e) {
       setError(errorMessage(e));
       setBusy(false);
@@ -193,6 +210,11 @@ export function PhotoEditor({
         <Button onClick={onClose} disabled={busy}>
           やめる
         </Button>
+        {existing && onDeleted && (
+          <Button variant="danger" className="ml-auto" onClick={() => void remove()} disabled={busy}>
+            写真を消す
+          </Button>
+        )}
       </div>
     </Dialog>
   );
