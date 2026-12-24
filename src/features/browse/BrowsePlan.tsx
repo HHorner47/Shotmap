@@ -19,6 +19,7 @@ export function BrowsePlan({ data, onEditPhoto }: { data: SiteData; onEditPhoto:
   const plan = data.plans.find((p) => p.id === planId) ?? data.plans[0] ?? null;
   const image = useSignedUrl('plans', plan?.image_path ?? null);
   const [byLocation, setByLocation] = useState(false);
+  const [showNames, setShowNames] = useState(false);
   const [group, setGroup] = useState<string | null>(null);
   const { state, reload } = useAsync(() => plan ? listRooms(plan.id) : Promise.resolve([]), plan?.id ?? '');
 
@@ -92,6 +93,13 @@ export function BrowsePlan({ data, onEditPhoto }: { data: SiteData; onEditPhoto:
       {rooms.length > 0 && <div className="flex flex-wrap gap-2">
         <Button variant={roomMode ? 'primary' : 'secondary'} onClick={() => { setByLocation(false); selectGroup(null); }}>部屋別</Button>
         <Button variant={!roomMode ? 'primary' : 'secondary'} onClick={() => { setByLocation(true); selectGroup(null); }}>地点別</Button>
+        {roomMode && (
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 px-2 text-sm font-semibold text-gray-700">
+            <input type="checkbox" className="size-5 accent-red-600" checked={showNames}
+              onChange={event => setShowNames(event.target.checked)} />
+            部屋名を表示
+          </label>
+        )}
         {selected && <Button onClick={() => selectGroup(null)}>図面全体に戻る</Button>}
       </div>}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -115,7 +123,7 @@ export function BrowsePlan({ data, onEditPhoto }: { data: SiteData; onEditPhoto:
             {(unit) => (
               <>
                 {roomMode && <RoomLayer rooms={focused ? [focused] : rooms} unit={unit}
-                  selected={focused?.id} counts={counts} />}
+                  selected={focused?.id} counts={counts} showNames={showNames} />}
                 {wedges.map((w) => (
                   <DirectionWedge key={w.key} x={w.x} y={w.y} angle={w.angle} unit={unit} />
                 ))}
