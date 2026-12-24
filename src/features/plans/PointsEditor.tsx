@@ -5,6 +5,7 @@ import type { Plan, ShotPoint } from '../../shared/types';
 import { Button, DraftMark, Empty, ErrorBox, ImageStage, Loading, Pin, TextField, pinIdOf, useAsync } from '../../shared/ui';
 import { createShotPoint, deleteShotPoint, listShotPoints, updateShotPoint } from './api';
 import { check, pointNameSchema } from './schema';
+import { RoomEditor } from './RoomEditor';
 
 // 撮影予定地点の登録。図面をタップして置き、名前を付ける。
 // 既存の地点の近くをタップしたら、新しく作らずにその地点を選ぶ（吸着）
@@ -12,9 +13,11 @@ import { check, pointNameSchema } from './schema';
 export function PointsEditor({ plan, imageUrl }: { plan: Plan; imageUrl: string | null }) {
   const { state, reload } = useAsync(() => listShotPoints(plan.id), plan.id);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [rooms, setRooms] = useState(false);
   const [draft, setDraft] = useState<(Point & { name: string }) | null>(null);
   const [error, setError] = useState('');
 
+  if (rooms) return <RoomEditor plan={plan} onClose={() => setRooms(false)} />;
   const points = state.status === 'ok' ? state.data : [];
   const selected = points.find((p) => p.id === selectedId) ?? null;
 
@@ -33,6 +36,7 @@ export function PointsEditor({ plan, imageUrl }: { plan: Plan; imageUrl: string 
 
   return (
     <div className="flex flex-col gap-3">
+      <Button className="self-start" onClick={() => setRooms(true)}>部屋設定</Button>
       <p className="text-sm text-gray-600">
         図面をタップして、撮影予定の場所を登録します。登録した地点の近くで写真の場所を決めると、その地点に吸い付きます。
       </p>
