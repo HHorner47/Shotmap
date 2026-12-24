@@ -44,8 +44,9 @@ function RoomBadges({ room, unit, count, showNames }: {
   const top = cy - h / 2;
   const right = cx + w / 2;
   const badge = count === undefined ? '' : count + '枚';
-  const badgeWidth = badge ? 24 + String(count).length * 8 : 0;
-  const margin = Math.min(14 * unit, h * 0.45);
+  // 枚数は画面上で18px、狭い場所でも16px。部屋名は従来の12px。
+  const badgeWidth = badge ? 36 + String(count).length * 12 : 0;
+  const margin = Math.min((badge ? 21 : 14) * unit, h * 0.45);
   const rows = [];
   // ラベルの上下と中央で共通する幅を使う。拡大時も文字の画面上のサイズは一定。
   for (let i = 0; i <= 12; i++) {
@@ -67,11 +68,13 @@ function RoomBadges({ room, unit, count, showNames }: {
   let used: { x: number; y: number; width: number } | undefined;
   for (const isCount of [true, false]) {
     if (isCount ? !badge : !showNames) continue;
+    const height = isCount ? 30 : 20;
+    const inset = isCount ? 6 : 4;
     const wanted = isCount ? badgeWidth : 12 + Math.min(chars.length, 12) * 13;
     const options = rows.map(row => {
-      const limit = used && Math.abs(row.y - used.y) < 23 * unit
+      const limit = used && Math.abs(row.y - used.y) < 29 * unit
         ? Math.min(row.right, used.x - used.width / 2) : row.right;
-      const space = (limit - row.left) / unit - 8;
+      const space = (limit - row.left) / unit - 2 * inset;
       return { ...row, limit, space, score: row.distance + Math.max(0, wanted - space) * 10 };
     });
     const best = options.sort((a, b) => a.score - b.score)[0];
@@ -80,20 +83,23 @@ function RoomBadges({ room, unit, count, showNames }: {
     const name = chars.length <= length ? room.name : chars.slice(0, Math.max(1, length - 1)).join('') + '…';
     const text = isCount ? badge : name;
     const width = isCount ? badgeWidth : 12 + Array.from(text).length * 13;
-    const scale = Math.max(0.75, Math.min(1, space / width, h / (24 * unit)));
+    const scale = Math.max(isCount ? 16 / 18 : 0.75, Math.min(1, space / width, h / ((height + inset) * unit)));
     const size = scale * unit;
     const stackBelow = !isCount && space < width * scale ? used : undefined;
-    const x = stackBelow ? stackBelow.x : best && space >= width * scale
-      ? best.limit - 4 * unit - width * size / 2
+    const anchor = stackBelow ? stackBelow.x : best && space >= width * scale
+      ? best.limit - inset * unit - width * size / 2
       : best ? (best.left + best.limit) / 2 : cx;
-    const y = stackBelow ? stackBelow.y + 21 * unit : best?.y ?? cy;
+    // 細い区間でも、幅が足りる限りバッジを部屋の外接矩形内に収める。
+    const half = width * size / 2 + 2 * unit;
+    const x = isCount ? Math.max(half, Math.min(right - half, Math.max(right - w + half, anchor))) : anchor;
+    const y = stackBelow ? stackBelow.y + 29 * unit : best?.y ?? cy;
     if (isCount) used = { x, y, width: width * size };
     labels.push(
       <g key={isCount ? 'count' : 'name'} transform={`translate(${x} ${y}) scale(${size})`}>
-        <rect x={-width / 2} y={-10} width={width} height={20} rx={isCount ? 10 : 5}
+        <rect x={-width / 2} y={-height / 2} width={width} height={height} rx={isCount ? 15 : 5}
           fill="white" stroke={isCount ? '#7dd3fc' : '#cbd5e1'} />
         <text textAnchor="middle" dy="0.35em" fill={isCount ? '#075985' : '#1f2937'}
-          fontWeight="bold" fontSize={12}>{text}</text>
+          fontWeight="bold" fontSize={isCount ? 18 : 12}>{text}</text>
       </g>,
     );
   }
