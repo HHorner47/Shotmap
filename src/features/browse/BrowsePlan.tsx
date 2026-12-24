@@ -2,8 +2,11 @@ import { useState } from 'react';
 import type { SiteData } from '../../shared/db';
 import { SNAP_RADIUS_PX, arrowAngle, calibrationFromColumns, formatPosition, nearestWithin } from '../../shared/geometry';
 import type { Photo } from '../../shared/types';
-import { Button, DirectionWedge, Empty, ErrorBox, ImageStage, PhotoThumbs, Pin, pinIdOf, useSignedUrl } from '../../shared/ui';
+import { Button, DirectionWedge, Empty, ErrorBox, ImageStage, Loading, PhotoThumbs, Pin, pinIdOf, useAsync, useSignedUrl } from '../../shared/ui';
 import { PhotoDetail } from './PhotoDetail';
+import { listRooms } from '../../shared/db/rooms';
+import { RoomLayer, roomIdOf, roomZoom } from '../../shared/ui/RoomLayer';
+import { roomPhotos } from './roomPhotos';
 
 // 「図面」の画面。図面の上に、写真のある地点と撮影予定地点を出す。
 // 地点を押すと、その地点の写真が並ぶ。PCでは図面と写真を横に並べる
@@ -15,6 +18,9 @@ export function BrowsePlan({ data, onEditPhoto }: { data: SiteData; onEditPhoto:
 
   const plan = data.plans.find((p) => p.id === planId) ?? data.plans[0] ?? null;
   const image = useSignedUrl('plans', plan?.image_path ?? null);
+  const [byLocation, setByLocation] = useState(false);
+  const [group, setGroup] = useState<string | null>(null);
+  const { state, reload } = useAsync(() => plan ? listRooms(plan.id) : Promise.resolve([]), plan?.id ?? '');
 
   if (!plan) {
     return (
@@ -31,7 +37,22 @@ export function BrowsePlan({ data, onEditPhoto }: { data: SiteData; onEditPhoto:
     list.push(photo);
     byPoint.set(photo.shot_point_id, list);
   }
-  const points = data.points.filter((p) => p.plan_id === plan.id && (p.planned || byPoint.has(p.id)));
+  const rooms = state.status === 'ok' ? state.data.filter(r => r.plan_image_path === plan.image_path) : [];
+  const roomMode = rooms.length > 0 && !byLocation;
+  const all = data.points.filter((p) => p.plan_id === plan.id && (p.planned || byPoint.has(p.id)));
+  const { groups, counts } = roomPhotos(roomMode ? rooms : [], all, byPoint);
+  const choices = [
+    ...rooms,
+    { id: 'outside', name: '部屋範囲外' },
+    { id: 'boundary', name: '境界・要確認' },
+  ];
+  const selected = roomMode ? choices.find(r => r.id === group) : undefined;
+  const focused = rooms.find(r => r.id === selected?.id);
+  const points = selected ? groups.get(selected.id) ?? [] : roomMode ? [] : all;
+  const selectGroup = (id: string | null) => {
+    setGroup(id);
+    setPointId(null);
+  };
   const point = points.find((p) => p.id === pointId) ?? null;
   const pointPhotos = point ? [...(byPoint.get(point.id) ?? [])].sort((a, b) => a.taken_at.localeCompare(b.taken_at)) : [];
   const openPhoto = data.photos.find((p) => p.id === photoId) ?? null;
@@ -56,27 +77,45 @@ export function BrowsePlan({ data, onEditPhoto }: { data: SiteData; onEditPhoto:
             aria-pressed={p.id === plan.id}
             onClick={() => {
               setPlanId(p.id);
-              setPointId(null);
+              setByLocation(false);
+              selectGroup(null);
             }}
           >
             {p.floor} {p.name}
           </Button>
         ))}
       </div>
+      {state.status === 'loading' && <Loading />}
+      {state.status === 'error' && <ErrorBox message={state.message} onRetry={reload} />}
+      {state.status === 'ok' && state.data.length > rooms.length &&
+        <p className="text-sm text-amber-800">再補正後の部屋は「現場と図面」の部屋設定で範囲を再設定してください。</p>}
+      {rooms.length > 0 && <div className="flex flex-wrap gap-2">
+        <Button variant={roomMode ? 'primary' : 'secondary'} onClick={() => { setByLocation(false); selectGroup(null); }}>部屋別</Button>
+        <Button variant={!roomMode ? 'primary' : 'secondary'} onClick={() => { setByLocation(true); selectGroup(null); }}>地点別</Button>
+        {selected && <Button onClick={() => selectGroup(null)}>図面全体に戻る</Button>}
+      </div>}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div>
           {image.error && <ErrorBox message={image.error} />}
           <ImageStage
+            key={plan.id + (selected?.id ?? (roomMode ? 'rooms' : 'points'))}
+            startZoom={focused && roomZoom(focused, plan.width, plan.height)}
             src={image.url}
             width={plan.width}
             height={plan.height}
             label={`図面「${plan.name}」`}
             onTap={(p, target, unit) => {
+              if (roomMode && !selected) {
+                selectGroup(roomIdOf(target) ?? null);
+                return;
+              }
               setPointId(pinIdOf(target) ?? nearestWithin(p, points, SNAP_RADIUS_PX * unit)?.id ?? null);
             }}
           >
             {(unit) => (
               <>
+                {roomMode && <RoomLayer rooms={focused ? [focused] : rooms} unit={unit}
+                  selected={focused?.id} counts={counts} />}
                 {wedges.map((w) => (
                   <DirectionWedge key={w.key} x={w.x} y={w.y} angle={w.angle} unit={unit} />
                 ))}
@@ -86,10 +125,35 @@ export function BrowsePlan({ data, onEditPhoto }: { data: SiteData; onEditPhoto:
               </>
             )}
           </ImageStage>
-          <p className="mt-1 text-xs text-gray-500">赤い丸は写真のある地点（数字は枚数）、扇形は写真の向き、点線の丸は撮影予定地点です。</p>
+          <p className="mt-1 text-xs text-gray-500">{roomMode && !selected
+            ? '部屋をタップして拡大し、撮影地点と写真を確認できます。'
+            : '赤い丸は写真のある地点（数字は枚数）、扇形は写真の向き、点線の丸は撮影予定地点です。'}</p>
         </div>
         <section aria-live="polite" className="flex flex-col gap-2">
-          {point ? (
+          {selected && <>
+            <h2 className="text-lg font-bold break-all">{selected.name} · {counts.get(selected.id) ?? 0}枚</h2>
+            {point && <Button onClick={() => setPointId(null)}>すべての地点を表示</Button>}
+          </>}
+          {roomMode && !selected ? (
+            <>
+              <h2 className="font-bold">部屋ごとの写真</h2>
+              {choices.map(r => <Button key={r.id} className="justify-between text-left" onClick={() => selectGroup(r.id)}>
+                <span className="break-all">{r.name}</span>
+                <span className="shrink-0 text-red-700">{counts.get(r.id) ?? 0}枚</span>
+              </Button>)}
+            </>
+          ) : selected && !point ? (
+            <>
+              {!points.length && <Empty>撮影地点はまだありません。</Empty>}
+              {points.map(p => {
+                const photos = byPoint.get(p.id) ?? [];
+                return <section key={p.id} className="rounded-lg border border-gray-200 bg-white p-2">
+                  <Button variant="ghost" onClick={() => setPointId(p.id)}>{p.name} · {photos.length}枚</Button>
+                  <PhotoThumbs photos={photos} onOpen={photo => setPhotoId(photo.id)} />
+                </section>;
+              })}
+            </>
+          ) : point ? (
             <>
               <h2 className="text-lg font-bold">{point.name}</h2>
               <p className="text-xs text-gray-500">{formatPosition(calibration, point)}</p>
