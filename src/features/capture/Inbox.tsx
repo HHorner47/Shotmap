@@ -54,6 +54,10 @@ export function Inbox({
             const next = unsorted.find((p) => !done.has(p.id));
             setEditingId(next?.id ?? null);
           }}
+          onDeleted={() => {
+            setEditingId(null);
+            onSaved();
+          }}
         />
       )}
     </div>
