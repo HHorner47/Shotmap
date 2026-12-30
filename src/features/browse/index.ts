@@ -1,2 +1,1 @@
-export { BrowsePlan } from './BrowsePlan';
-export { Search } from './Search';
+export { SiteHome } from './SiteHome';

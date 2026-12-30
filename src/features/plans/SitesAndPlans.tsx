@@ -3,38 +3,29 @@ import { calibrationFromColumns } from '../../shared/geometry';
 import { errorMessage } from '../../shared/db';
 import type { Plan, Site } from '../../shared/types';
 import { Button, Dialog, Empty, ErrorBox, Loading, TextField, useAsync } from '../../shared/ui';
-import { createSite, deleteSite, listPlans, renameSite } from './api';
+import { deleteSite, listPlans, renameSite } from './api';
 import { PlanEditor } from './PlanEditor';
 import { RoomEditor } from './RoomEditor';
 import { PlanWizard } from './PlanWizard';
 import { check, siteNameSchema } from './schema';
 
-// 「現場と図面」の画面。現場の追加・名前の変更・削除と、その現場の図面の一覧
+// 「図面と現場の設定」の画面。現場の図面の一覧と、現場の名前の変更・削除。現場の追加は SiteList にある
 
 const section = 'flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4';
 
 type Props = {
-  teamId: string;
-  sites: Site[];
-  site: Site | null;
-  /** 現場を足したり消したりしたとき。App が一覧を読み込み直し、siteId を選ぶ */
-  onSitesChanged: (selectSiteId?: string) => void;
+  site: Site;
+  /** 現場の名前を変えたり、消したりしたとき。App が一覧を読み込み直す */
+  onSitesChanged: () => void;
   /** 図面を変えたとき。他の画面の図面も読み込み直す */
   onPlansChanged?: () => void;
 };
 
-export function SitesAndPlans({ teamId, sites, site, onSitesChanged, onPlansChanged }: Props) {
+export function SitesAndPlans({ site, onSitesChanged, onPlansChanged }: Props) {
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-4 p-4">
-      {site ? (
-        <>
-          <PlanList key={site.id} site={site} onPlansChanged={onPlansChanged} />
-          <SiteForm key={`edit-${site.id}`} site={site} onSitesChanged={onSitesChanged} />
-        </>
-      ) : (
-        <Empty>まず現場を追加してください。</Empty>
-      )}
-      <NewSite teamId={teamId} first={sites.length === 0} onCreated={(id) => onSitesChanged(id)} />
+      <PlanList key={site.id} site={site} onPlansChanged={onPlansChanged} />
+      <SiteForm key={`edit-${site.id}`} site={site} onSitesChanged={onSitesChanged} />
     </div>
   );
 }
@@ -125,7 +116,7 @@ function PlanRow({ plan, onOpen }: { plan: Plan; onOpen: () => void }) {
   );
 }
 
-function SiteForm({ site, onSitesChanged }: { site: Site; onSitesChanged: (id?: string) => void }) {
+function SiteForm({ site, onSitesChanged }: { site: Site; onSitesChanged: () => void }) {
   const [name, setName] = useState(site.name);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -138,7 +129,7 @@ function SiteForm({ site, onSitesChanged }: { site: Site; onSitesChanged: (id?: 
     setBusy(true);
     try {
       await renameSite(site, n.value);
-      onSitesChanged(site.id);
+      onSitesChanged();
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -172,40 +163,6 @@ function SiteForm({ site, onSitesChanged }: { site: Site; onSitesChanged: (id?: 
           現場を消す
         </Button>
       </div>
-    </form>
-  );
-}
-
-function NewSite({ teamId, first, onCreated }: { teamId: string; first: boolean; onCreated: (id: string) => void }) {
-  const [name, setName] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    setError('');
-    const n = check(siteNameSchema, name);
-    if (!n.ok) return setError(n.message);
-    setBusy(true);
-    try {
-      const site = await createSite(teamId, n.value);
-      setName('');
-      onCreated(site.id);
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <form onSubmit={submit} noValidate className={section}>
-      <h2 className="font-bold">{first ? '現場を追加' : '別の現場を追加'}</h2>
-      <TextField label="現場名" placeholder="例: 天神ビル新築工事" value={name} onChange={(e) => setName(e.target.value)} />
-      {error && <ErrorBox message={error} />}
-      <Button type="submit" variant={first ? 'primary' : 'secondary'} disabled={busy} className="self-start">
-        現場を追加
-      </Button>
     </form>
   );
 }

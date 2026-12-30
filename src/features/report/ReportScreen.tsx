@@ -305,7 +305,7 @@ function ReportEditor({
         </div>
         {error && <ErrorBox message={error} />}
         {notice && <Notice>{notice}</Notice>}
-        {hidden > 0 && <p className="text-sm text-amber-700">未分類に戻った写真など{hidden}枚は、場所がないので載せていません。</p>}
+        {hidden > 0 && <p className="text-sm text-amber-700">場所が未定に戻った写真など{hidden}枚は載せていません。</p>}
         {links.state.status === 'loading' && <Loading />}
         {links.state.status === 'error' && <ErrorBox message={links.state.message} onRetry={links.reload} />}
         {links.state.status === 'ok' && rows.length === 0 && <Empty>「写真を選んで追加」から、載せる写真を選びます。</Empty>}
@@ -469,7 +469,7 @@ function PhotoPicker({
             ))}
           </SelectField>
         </div>
-        <p className="text-xs text-gray-500">場所を決めた写真だけを選べます。未分類の写真は、先に場所を決めてください。</p>
+        <p className="text-xs text-gray-500">場所を決めた写真だけを選べます。場所が未定の写真は、先に場所を決めてください。</p>
         {candidates.length === 0 ? (
           <Empty>選べる写真がありません。</Empty>
         ) : (

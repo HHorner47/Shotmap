@@ -113,7 +113,7 @@ export async function updatePhoto(
   }
   if (photo.shot_point_id && !updated.shot_point_id) {
     const { error } = await getSupabase().from('report_photos').delete().eq('photo_id', photo.id);
-    if (error) throw new Error(`未分類に戻しましたが、報告書から外せませんでした。報告書の画面で外してください（${error.message}）`);
+    if (error) throw new Error(`場所を未定に戻しましたが、報告書から外せませんでした。報告書の画面で外してください（${error.message}）`);
   }
   return updated;
 }

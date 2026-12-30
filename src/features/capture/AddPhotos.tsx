@@ -5,8 +5,11 @@ import { Button, ErrorBox, Notice } from '../../shared/ui';
 import { PhotoEditor } from './PhotoEditor';
 import { preparePhoto, type Prepared } from './prepare';
 
-// 「写真を追加」の画面。このアプリのカメラで撮るか、端末に保存済みの写真を選ぶ（AGENTS.md 2章）。
+// 現場の画面の下にいつも出す「撮る」と「写真を選ぶ」。このアプリのカメラで撮るか、端末に保存済みの写真を選ぶ（AGENTS.md 2章）。
 // 複数選んだときは、1枚ずつ場所を決めていく
+
+const pickButton =
+  'relative flex min-h-12 cursor-pointer items-center justify-center rounded-lg px-3 text-base font-bold whitespace-nowrap focus-within:ring-2 focus-within:ring-red-300';
 
 export function AddPhotos({
   siteId,
@@ -19,7 +22,6 @@ export function AddPhotos({
   displayName: string;
   onSaved: () => void;
 }) {
-  const camera = useRef<HTMLInputElement>(null);
   const [queue, setQueue] = useState<File[]>([]);
   const [current, setCurrent] = useState<{ prepared: Prepared; fromCamera: boolean; seq: number } | null>(null);
   const seq = useRef(0);
@@ -69,54 +71,52 @@ export function AddPhotos({
   };
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
-      <h1 className="text-xl font-bold">写真を追加</h1>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl bg-red-600 p-4 text-white hover:bg-red-700">
-          <span className="text-lg font-bold">カメラで撮る</span>
-          <span className="text-xs opacity-90">撮った後に、図面で場所を選びます</span>
-          <input
-            ref={camera}
-            type="file"
-            accept="image/*"
-            capture="environment"
-            className="sr-only"
-            onChange={(e) => {
-              pick(e.target.files, true);
-              e.target.value = '';
-            }}
-          />
-        </label>
-        <label className="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-gray-300 bg-white p-4 hover:bg-gray-50">
-          <span className="text-lg font-bold">撮影済みの写真を選ぶ</span>
-          <span className="text-xs text-gray-600">何枚でも選べます。1枚ずつ場所を決めます</span>
-          <input
-            type="file"
-            accept="image/*"
-            multiple
-            className="sr-only"
-            onChange={(e) => {
-              pick(e.target.files, false);
-              e.target.value = '';
-            }}
-          />
-        </label>
-      </div>
-      {busy && <p role="status" className="text-sm text-gray-600">写真を読み込んでいます…</p>}
-      {error && <ErrorBox message={error} />}
-      {done && (
-        <div className="flex flex-col gap-2">
-          <Notice>
-            {done.count}枚を保存しました。
-            {unsortedCount > 0 && `そのうち${unsortedCount}枚は未分類です。「未分類」で後から場所を決めます。`}
-          </Notice>
-          {done.fromCamera && (
-            <Button variant="primary" className="self-start" onClick={() => camera.current?.click()}>
-              続けて撮る
+    <div className="fixed inset-x-0 bottom-0 z-20 border-t border-gray-200 bg-white px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+      <div className="mx-auto flex max-w-xl flex-col gap-2">
+        {busy && <p role="status" className="text-sm text-gray-600">写真を読み込んでいます…</p>}
+        {error && <ErrorBox message={error} />}
+        {done && (
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <Notice>
+                {done.count}枚を保存しました。
+                {unsortedCount > 0 && `そのうち${unsortedCount}枚は場所が未定です。写真の一覧の一番上から、後で決められます。`}
+              </Notice>
+            </div>
+            <Button variant="ghost" className="shrink-0 px-2" onClick={() => setDone(null)}>
+              閉じる
             </Button>
-          )}
+          </div>
+        )}
+        <div className="flex gap-2">
+          <label className={`flex-[2] bg-red-600 text-white hover:bg-red-700 ${pickButton}`}>
+            {done?.fromCamera ? '続けて撮る' : '撮る'}
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="sr-only"
+              onChange={(e) => {
+                pick(e.target.files, true);
+                e.target.value = '';
+              }}
+            />
+          </label>
+          <label className={`flex-1 border border-gray-300 bg-white hover:bg-gray-50 ${pickButton}`}>
+            写真を選ぶ
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              className="sr-only"
+              onChange={(e) => {
+                pick(e.target.files, false);
+                e.target.value = '';
+              }}
+            />
+          </label>
         </div>
-      )}
+      </div>
       {current && (
         <PhotoEditor
           key={current.seq}
