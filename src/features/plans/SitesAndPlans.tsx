@@ -2,9 +2,10 @@ import { useState, type FormEvent } from 'react';
 import { calibrationFromColumns } from '../../shared/geometry';
 import { errorMessage } from '../../shared/db';
 import type { Plan, Site } from '../../shared/types';
-import { Button, Empty, ErrorBox, Loading, TextField, useAsync } from '../../shared/ui';
+import { Button, Dialog, Empty, ErrorBox, Loading, TextField, useAsync } from '../../shared/ui';
 import { createSite, deleteSite, listPlans, renameSite } from './api';
 import { PlanEditor } from './PlanEditor';
+import { RoomEditor } from './RoomEditor';
 import { PlanWizard } from './PlanWizard';
 import { check, siteNameSchema } from './schema';
 
@@ -98,10 +99,11 @@ function PlanList({ site, onPlansChanged }: { site: Site; onPlansChanged?: () =>
 }
 
 function PlanRow({ plan, onOpen }: { plan: Plan; onOpen: () => void }) {
+  const [rooms, setRooms] = useState(false);
   const calibrated = calibrationFromColumns(plan) !== null;
   return (
-    <li className="flex min-h-14 items-center justify-between gap-2 py-2">
-      <div>
+    <li className="flex min-h-14 flex-wrap items-center justify-between gap-2 py-2">
+      <div className="min-w-0 break-all">
         <p className="font-semibold">
           <span className="mr-2 rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-700">{plan.floor}</span>
           {plan.name}
@@ -110,7 +112,15 @@ function PlanRow({ plan, onOpen }: { plan: Plan; onOpen: () => void }) {
           {calibrated ? '基準点あり' : '基準点が未設定'}・方位 {plan.north_deg}°
         </p>
       </div>
-      <Button onClick={onOpen}>開く</Button>
+      <div className="flex shrink-0 flex-wrap gap-1">
+        <Button className="px-2" onClick={() => setRooms(true)}>部屋設定</Button>
+        <Button className="px-2" onClick={onOpen}>開く</Button>
+      </div>
+      {rooms && (
+        <Dialog wide title={plan.name} onClose={() => setRooms(false)}>
+          <RoomEditor plan={plan} onClose={() => setRooms(false)} />
+        </Dialog>
+      )}
     </li>
   );
 }
