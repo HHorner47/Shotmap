@@ -1,11 +1,11 @@
 import type { Session } from '@supabase/supabase-js';
 import { useEffect, useState } from 'react';
 import { lastOpened } from './app/lastOpened';
-import { Shell, type Tab } from './app/Shell';
-import { SiteSelect } from './app/SiteSelect';
-import { BrowsePlan, Search } from './features/browse';
-import { AddPhotos, Inbox, PhotoEditor } from './features/capture';
-import { SitesAndPlans } from './features/plans';
+import { Shell, type MenuItem } from './app/Shell';
+import { useView } from './app/useView';
+import { SiteHome } from './features/browse';
+import { AddPhotos, PhotoEditor, PlacePhotos } from './features/capture';
+import { PlanWizard, SiteList, SitesAndPlans } from './features/plans';
 import { ReportScreen } from './features/report';
 import { LoginScreen, TeamSettings, TeamStart, listMyTeams } from './features/team';
 import { errorMessage, listSites, loadSiteData, readSupabaseEnv, signOut, watchSession, type SiteData } from './shared/db';
@@ -13,7 +13,7 @@ import type { Photo, Site, TeamContext } from './shared/types';
 import { Button, ErrorBox, Loading, useAsync, type AsyncState } from './shared/ui';
 
 // 画面全体の組み立て。features/ どうしは直接importできないので、ここでつなぐ（AGENTS.md 5章）
-// ログイン → チームを選ぶ → 各機能の画面、の順に進む
+// ログイン → チームを選ぶ → 現場の画面（図面と写真）、の順に進む
 
 export function App() {
   const env = readSupabaseEnv(import.meta.env);
@@ -109,11 +109,6 @@ function TeamGate({ userId }: { userId: string }) {
   );
 }
 
-type TabId = 'plan' | 'add' | 'inbox' | 'search' | 'report' | 'setup' | 'team';
-
-/** 現場のデータ（図面、地点、写真）を使う画面 */
-const SITE_TABS: readonly TabId[] = ['plan', 'add', 'inbox', 'search', 'report'];
-
 function Workspace({
   team,
   teams,
@@ -133,89 +128,93 @@ function Workspace({
 }) {
   const sitesQuery = useAsync(() => listSites(team.teamId), team.teamId);
   const [siteId, setSiteId] = useState<string | null>(() => lastOpened.siteId());
+  const { view, open } = useView();
   const sites = sitesQuery.state.status === 'ok' ? sitesQuery.state.data : [];
-  const site = sites.find((s) => s.id === siteId) ?? sites[0] ?? null;
-  const chooseSite = (id: string) => {
+  // 前に開いた現場がなければ、勝手に選ばずに一覧を出す
+  const site = sites.find((s) => s.id === siteId) ?? null;
+  const openSite = (id: string) => {
     lastOpened.setSiteId(id);
     setSiteId(id);
-  };
-  const onSitesChanged = (select?: string) => {
-    if (select) chooseSite(select);
-    sitesQuery.reload();
+    open('home');
   };
 
-  // 現場のデータは、タブを切り替えても持ち続け、写真の画面を開くたびに読み込み直す
   const siteData = useAsync(() => (site ? loadSiteData(site.id) : Promise.resolve(null)), site?.id ?? '');
-  const unsorted = siteData.state.status === 'ok' ? (siteData.state.data?.photos.filter((p) => !p.shot_point_id).length ?? 0) : 0;
-
-  const [tab, setTab] = useState<TabId>(() => (lastOpened.siteId() ? 'plan' : 'setup'));
-  const tabs: Tab<TabId>[] = [
-    { id: 'plan', label: '図面' },
-    { id: 'add', label: '写真を追加' },
-    { id: 'inbox', label: '未分類', badge: unsorted },
-    { id: 'search', label: '探す' },
-    { id: 'report', label: '報告書' },
-    { id: 'setup', label: '現場と図面' },
-    { id: 'team', label: 'チーム' },
-  ];
-  const needsSite = SITE_TABS.includes(tab);
-  const selectTab = (id: TabId) => {
-    setTab(id);
-    if (SITE_TABS.includes(id)) siteData.reload();
+  const goHome = () => {
+    open('home');
+    siteData.reload();
   };
+
+  const menu: MenuItem[] = [
+    ...(site ? [{ label: '図面と現場の設定', onSelect: () => open('setup') }] : []),
+    { label: 'メンバーと招待', onSelect: () => open('team') },
+    { label: 'チームを追加', onSelect: onAddTeam },
+    { label: 'ログアウト', onSelect: onSignOut },
+  ];
+  const onTeam = view === 'team';
+  const onSites = !onTeam && (view === 'sites' || !site);
+  const onHome = !onTeam && !onSites && view === 'home';
+  const title = onTeam ? 'メンバーと招待' : onSites ? '撮影地点マップ' : view === 'report' ? '報告書' : view === 'setup' ? '図面と現場の設定' : (site?.name ?? '');
 
   return (
     <Shell
+      title={title}
+      onBack={onTeam || (!onHome && site) ? goHome : undefined}
+      onOpenSites={onHome ? () => open('sites') : undefined}
+      onOpenReport={onHome ? () => open('report') : undefined}
       team={team}
       teams={teams}
-      onSwitchTeam={onSwitchTeam}
-      onAddTeam={onAddTeam}
-      onSignOut={onSignOut}
-      toolbar={<SiteSelect sites={sites} site={site} onSelect={chooseSite} />}
-      tabs={tabs}
-      current={tab}
-      onSelectTab={selectTab}
+      onSwitchTeam={(id) => {
+        open('home');
+        onSwitchTeam(id);
+      }}
+      menu={menu}
     >
       {signOutError && <ErrorBox message={signOutError} />}
-      {sitesQuery.state.status === 'error' && <ErrorBox message={sitesQuery.state.message} onRetry={sitesQuery.reload} />}
-      {sitesQuery.state.status === 'loading' && tab !== 'team' && <Loading />}
-      {sitesQuery.state.status === 'ok' && needsSite && !site && (
+      {onTeam ? (
+        <TeamSettings team={team} onChanged={onTeamsChanged} onLeft={onTeamsChanged} />
+      ) : sitesQuery.state.status === 'error' ? (
         <div className="p-4">
-          <ErrorBox message="現場がありません。「現場と図面」で現場を追加してください。" />
+          <ErrorBox message={sitesQuery.state.message} onRetry={sitesQuery.reload} />
         </div>
-      )}
-      {needsSite && site && (
-        <SiteScreens tab={tab} site={site} team={team} state={siteData.state} reload={siteData.reload} />
-      )}
-      {tab === 'setup' && sitesQuery.state.status === 'ok' && (
-        <SitesAndPlans
+      ) : sitesQuery.state.status === 'loading' ? (
+        <Loading />
+      ) : onSites || !site ? (
+        <SiteList
           teamId={team.teamId}
           sites={sites}
-          site={site}
-          onSitesChanged={onSitesChanged}
-          onPlansChanged={siteData.reload}
+          onOpen={openSite}
+          onCreated={(id) => {
+            openSite(id);
+            sitesQuery.reload();
+          }}
         />
+      ) : view === 'setup' ? (
+        <SitesAndPlans site={site} onSitesChanged={sitesQuery.reload} onPlansChanged={siteData.reload} />
+      ) : (
+        <SiteScreens key={site.id} report={view === 'report'} site={site} team={team} state={siteData.state} reload={siteData.reload} />
       )}
-      {tab === 'team' && <TeamSettings team={team} onChanged={onTeamsChanged} onLeft={onTeamsChanged} />}
     </Shell>
   );
 }
 
-/** 写真の画面。現場のデータを渡し、写真の編集はどの画面から開いても同じものを使う */
+/** 現場の画面と報告書。写真の編集と図面の追加は、現場の画面の上に重ねて出す */
 function SiteScreens({
-  tab,
+  report,
   site,
   team,
   state,
   reload,
 }: {
-  tab: TabId;
+  report: boolean;
   site: Site;
   team: TeamContext;
   state: AsyncState<SiteData | null>;
   reload: () => void;
 }) {
   const [editing, setEditing] = useState<Photo | null>(null);
+  const [placing, setPlacing] = useState(false);
+  const [addingPlan, setAddingPlan] = useState(false);
+  const [photoFirst, setPhotoFirst] = useState(false);
 
   if (state.status === 'loading') return <Loading />;
   if (state.status === 'error') {
@@ -227,16 +226,43 @@ function SiteScreens({
   }
   const data = state.data;
   if (!data) return <Loading />;
+  if (report) {
+    return <ReportScreen siteId={site.id} siteName={site.name} data={data} displayName={team.displayName} onPhotosChanged={reload} />;
+  }
+
+  const closeEditor = () => {
+    setEditing(null);
+    reload();
+  };
+  // 何もない現場では、先に図面を追加してもらう。急ぐ人は、図面なしでも撮り始められる
+  const started = photoFirst || data.plans.length > 0 || data.photos.length > 0;
 
   return (
     <>
-      {tab === 'plan' && <BrowsePlan data={data} onEditPhoto={setEditing} />}
-      {tab === 'search' && <Search data={data} onEditPhoto={setEditing} />}
-      {tab === 'report' && (
-        <ReportScreen siteId={site.id} siteName={site.name} data={data} displayName={team.displayName} onPhotosChanged={reload} />
+      {/* 下に固定した「撮る」に、最後の写真が隠れないようにする */}
+      <div className={started ? 'pb-40' : ''}>
+        <SiteHome
+          data={data}
+          onEditPhoto={setEditing}
+          onPlacePhotos={() => setPlacing(true)}
+          onAddPlan={() => setAddingPlan(true)}
+          onPhotoFirst={started ? undefined : () => setPhotoFirst(true)}
+        />
+      </div>
+      {started && <AddPhotos siteId={site.id} data={data} displayName={team.displayName} onSaved={reload} />}
+      {addingPlan && (
+        <PlanWizard
+          siteId={site.id}
+          onClose={() => setAddingPlan(false)}
+          onCreated={() => {
+            setAddingPlan(false);
+            reload();
+          }}
+        />
       )}
-      {tab === 'add' && <AddPhotos siteId={site.id} data={data} displayName={team.displayName} onSaved={reload} />}
-      {tab === 'inbox' && <Inbox siteId={site.id} data={data} displayName={team.displayName} onSaved={reload} />}
+      {placing && (
+        <PlacePhotos siteId={site.id} data={data} displayName={team.displayName} onSaved={reload} onClose={() => setPlacing(false)} />
+      )}
       {editing && (
         <PhotoEditor
           key={editing.id}
@@ -246,14 +272,8 @@ function SiteScreens({
           displayName={team.displayName}
           title="写真を編集"
           onClose={() => setEditing(null)}
-          onSaved={() => {
-            setEditing(null);
-            reload();
-          }}
-          onDeleted={() => {
-            setEditing(null);
-            reload();
-          }}
+          onSaved={closeEditor}
+          onDeleted={closeEditor}
         />
       )}
     </>

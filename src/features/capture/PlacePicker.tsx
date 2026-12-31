@@ -30,7 +30,7 @@ export function PlacePicker({
   const image = useSignedUrl('plans', plan?.image_path ?? null);
 
   if (plans.length === 0) {
-    return <Empty>この現場には図面がありません。「現場と図面」で図面を追加してください。</Empty>;
+    return <Empty>この現場にはまだ図面がありません。「場所はあとで」で保存すると、図面を追加した後に場所を決められます。</Empty>;
   }
 
   const planPoints = points.filter((p) => p.plan_id === planId);

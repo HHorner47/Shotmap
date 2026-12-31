@@ -38,7 +38,7 @@ export function PhotoDetail({
 
   const rows: PhotoInfo[] = [
     { label: '図面', value: plan ? `${plan.floor} ${plan.name}` : '—' },
-    { label: '撮影地点', value: point?.name ?? '未分類' },
+    { label: '撮影地点', value: point?.name ?? '場所が未定' },
     { label: '座標', value: plan && point ? formatPosition(calibrationFromColumns(plan), point) : '—' },
     { label: '向き', value: directionText(photo) },
     { label: '撮影日時', value: formatDateTime(photo.taken_at) },

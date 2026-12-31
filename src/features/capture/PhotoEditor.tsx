@@ -79,7 +79,7 @@ export function PhotoEditor({
   const remote = useSignedUrl('photos', existing?.image_path ?? null);
   const previewUrl = localUrl ?? remote.url;
 
-  /** later = 場所はあとで（未分類） */
+  /** later = 場所はあとで（場所が未定） */
   const save = async (later = false) => {
     setError('');
     const taken = fromLocalInput(takenAt);
@@ -95,7 +95,7 @@ export function PhotoEditor({
     if (!who.ok) return setError(who.message);
     const note = check(memoSchema, memo);
     if (!note.ok) return setError(note.message);
-    if (later && existing?.shot_point_id && !window.confirm('未分類に戻しますか？報告書に入っていれば、報告書からも外れます。')) return;
+    if (later && existing?.shot_point_id && !window.confirm('場所を未定に戻しますか？報告書に入っていれば、報告書からも外れます。')) return;
     const fields: PhotoFields = {
       taken_at: taken,
       // 向きが空なら、向きの出どころも空（spec.md 2章）
@@ -205,7 +205,7 @@ export function PhotoEditor({
           {busy ? '保存中…' : '保存'}
         </Button>
         <Button onClick={() => void save(true)} disabled={busy}>
-          {target.kind === 'new' ? '場所はあとで' : existing?.shot_point_id ? '未分類に戻す' : '未分類のまま保存'}
+          {target.kind === 'new' ? '場所はあとで' : existing?.shot_point_id ? '場所を未定に戻す' : '未定のまま保存'}
         </Button>
         <Button onClick={onClose} disabled={busy}>
           やめる

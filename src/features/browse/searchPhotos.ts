@@ -38,7 +38,7 @@ export function searchPhotos(data: SiteData, q: SearchQuery): SearchHit[] {
     if (q.to && day > q.to) continue;
     if (words.length) {
       const text = normalize(
-        [photo.memo, photo.photographer, photo.label ?? '', point?.name ?? '未分類', plan?.name ?? '', plan?.floor ?? ''].join(' '),
+        [photo.memo, photo.photographer, photo.label ?? '', point?.name ?? '未分類 場所が未定', plan?.name ?? '', plan?.floor ?? ''].join(' '),
       );
       if (!words.every((w) => text.includes(w))) continue;
     }
