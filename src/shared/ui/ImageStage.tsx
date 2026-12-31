@@ -11,6 +11,7 @@ type Props = {
   width: number;
   height: number;
   label: string;
+  startZoom?: Zoom;
   /** タップした位置（画像のpx）、タップした要素（ピンなど data-* を持つもの）、画面の1pxが画像の何pxか */
   onTap?: (point: Point, target: Element | null, unit: number) => void;
   /** data-handle="名前" を付けた要素をドラッグしたとき */
@@ -28,9 +29,9 @@ type Gesture =
 
 const MOVE_THRESHOLD = 8;
 
-export function ImageStage({ src, width, height, label, onTap, onHandleMove, children, className = '' }: Props) {
+export function ImageStage({ src, width, height, label, startZoom, onTap, onHandleMove, children, className = '' }: Props) {
   const svg = useRef<SVGSVGElement>(null);
-  const [zoom, setZoom] = useState<Zoom>(() => initialZoom(width, height));
+  const [zoom, setZoom] = useState<Zoom>(() => startZoom ?? initialZoom(width, height));
   const [cssWidth, setCssWidth] = useState(0);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef<Gesture | null>(null);
