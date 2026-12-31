@@ -231,6 +231,7 @@ export type Database = {
           name: string;
           plan_id: string;
           plan_image_path: string;
+          range_revision: number;
           site_id: string;
           updated_at: string;
           vertices: NonNullable<Json>;
@@ -242,6 +243,7 @@ export type Database = {
           name: string;
           plan_id: string;
           plan_image_path: string;
+          range_revision?: number;
           site_id: string;
           updated_at?: string;
           vertices: NonNullable<Json>;
@@ -252,6 +254,7 @@ export type Database = {
           name?: string;
           plan_id?: string;
           plan_image_path?: string;
+          range_revision?: number;
           site_id?: string;
           updated_at?: string;
           vertices?: NonNullable<Json>;
@@ -436,6 +439,31 @@ export type Database = {
     Functions: {
       create_team: { Args: { member_name: string; team_name: string }; Returns: string };
       join_team: { Args: { invite_code: string; member_name: string }; Returns: string };
+      reset_room_vertices: {
+        Args: {
+          p_expected_image_path: string;
+          p_expected_updated_at: string;
+          p_room_id: string;
+          p_vertices: Json;
+        };
+        Returns: {
+          created_at: string;
+          id: string;
+          name: string;
+          plan_id: string;
+          plan_image_path: string;
+          range_revision: number;
+          site_id: string;
+          updated_at: string;
+          vertices: NonNullable<Json>;
+        }[];
+        SetofOptions: {
+          from: "*";
+          to: "rooms";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
     };
     Enums: {
       [_ in never]: never;
